@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **Failed tool calls are flagged as errors** — a tool that failed returned its error message as an ordinary result, so a client or agent that checks the MCP `isError` flag treated the call as a success. Failures now set the flag, under both the 1.x and 2.x MCP SDKs. The message text is unchanged.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added

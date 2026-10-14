@@ -13,6 +13,7 @@ from typing import List, Optional, Tuple
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
 
+from ..response_formatter import ErrorTextContent
 from ..tool_names import TigerGraphToolName
 from ..connection_manager import get_connection
 from pyTigerGraph.common.exception import TigerGraphException
@@ -393,7 +394,7 @@ async def generate_gsql(
         try:
             from langchain.chat_models import init_chat_model
         except ImportError:
-            return [TextContent(
+            return [ErrorTextContent(
                 type="text", 
                 text="Error: LangChain package is not installed. Please install it with: pip install langchain"
             )]
@@ -402,13 +403,13 @@ async def generate_gsql(
         try:
             provider, model = get_llm_config()
         except ValueError as e:
-            return [TextContent(type="text", text=f"Error: {str(e)}")]
+            return [ErrorTextContent(type="text", text=f"Error: {str(e)}")]
         
         # Initialize the LLM using langchain's init_chat_model
         try:
             llm = init_chat_model(model, model_provider=provider)
         except Exception as e:
-            return [TextContent(
+            return [ErrorTextContent(
                 type="text",
                 text=f"Failed to initialize LLM with provider '{provider}' and model '{model}': {str(e)}\n\n"
                      f"Make sure you have the required dependencies installed and API keys configured.\n"
@@ -457,7 +458,7 @@ async def generate_gsql(
         return [TextContent(type="text", text=message)]
         
     except Exception as e:
-        return [TextContent(type="text", text=f"Failed to generate GSQL query due to: {str(e)}")]
+        return [ErrorTextContent(type="text", text=f"Failed to generate GSQL query due to: {str(e)}")]
 
 
 async def generate_cypher(
@@ -486,7 +487,7 @@ async def generate_cypher(
         try:
             from langchain.chat_models import init_chat_model
         except ImportError:
-            return [TextContent(
+            return [ErrorTextContent(
                 type="text", 
                 text="Error: LangChain package is not installed. Please install it with: pip install langchain"
             )]
@@ -495,13 +496,13 @@ async def generate_cypher(
         try:
             provider, model = get_llm_config()
         except ValueError as e:
-            return [TextContent(type="text", text=f"Error: {str(e)}")]
+            return [ErrorTextContent(type="text", text=f"Error: {str(e)}")]
         
         # Initialize the LLM using langchain's init_chat_model
         try:
             llm = init_chat_model(model, model_provider=provider)
         except Exception as e:
-            return [TextContent(
+            return [ErrorTextContent(
                 type="text",
                 text=f"Failed to initialize LLM with provider '{provider}' and model '{model}': {str(e)}\n\n"
                      f"Make sure you have the required dependencies installed and API keys configured.\n"
@@ -556,5 +557,5 @@ async def generate_cypher(
         return [TextContent(type="text", text=message)]
         
     except Exception as e:
-        return [TextContent(type="text", text=f"Failed to generate Cypher query due to: {str(e)}")]
+        return [ErrorTextContent(type="text", text=f"Failed to generate Cypher query due to: {str(e)}")]
 

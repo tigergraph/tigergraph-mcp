@@ -25,6 +25,11 @@ from mcp.types import Tool, TextContent, CallToolResult, ListToolsResult
 # rather than the version string so a backport or a fork is handled correctly.
 _SDK_HAS_DECORATORS = hasattr(Server, "list_tools") and hasattr(Server, "call_tool")
 
+
+class _ToolFailed(Exception):
+    """A tool's error reply, raised so the 1.x SDK flags the result."""
+
+
 # An HTTP session's connection pool lives until the process exits unless it is
 # reclaimed: MCP gives no "session closed" signal, and some clients open a
 # session per tool call, so pools would otherwise accumulate one per call.
@@ -52,7 +57,7 @@ def session_sweep_interval() -> float:
 
 from . import call_log, tool_filter
 from .tool_names import TigerGraphToolName
-from .response_formatter import format_error
+from .response_formatter import format_error, is_error_content
 from .connection_manager import (
     ConnectionManager,
     SessionConnectionManager,
@@ -204,7 +209,7 @@ class MCPServer:
         if _SDK_HAS_DECORATORS:
             server = Server(name, **version)
             server.list_tools()(self._handle_list_tools)
-            server.call_tool()(self._handle_call_tool)
+            server.call_tool()(self._call_tool_v1)
             return server
 
         return Server(
@@ -558,6 +563,19 @@ class MCPServer:
                 )
 
     # ------------------------------------------------------------------
+    # MCP 1.x adapter
+    # ------------------------------------------------------------------
+
+    async def _call_tool_v1(self, name: str, arguments: Dict) -> List[TextContent]:
+        content = await self._handle_call_tool(name, arguments)
+        if is_error_content(content):
+            # Every 1.x release turns an exception raised here into a result
+            # flagged ``isError`` carrying the exception's text, while only
+            # later ones accept a CallToolResult returned directly.
+            raise _ToolFailed("\n".join(item.text for item in content))
+        return content
+
+    # ------------------------------------------------------------------
     # MCP 2.x adapters
     #
     # The 2.x SDK passes a ServerRequestContext and expects a result
@@ -573,7 +591,7 @@ class MCPServer:
             params.arguments or {},
             session=getattr(ctx, "session", None),
         )
-        return CallToolResult(content=content)
+        return CallToolResult(content=content, isError=is_error_content(content))
 
 
 async def serve(
