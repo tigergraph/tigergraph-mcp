@@ -1,0 +1,21 @@
+name: Question
+description: Ask about setup, configuration or how a tool works
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions about an issue you're working on? Comment on that issue instead.
+        Never paste passwords, tokens or the contents of your `.env` file.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and what have you tried so far?
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: tigergraph-mcp version, TigerGraph version and MCP client
+      placeholder: "1.0.4, TigerGraph 4.2.1, Claude Code"
