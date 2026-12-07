@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/tigergraph/tigergraph-mcp/security/advisories/new
+    about: Please report security problems privately, never in a public issue.
+  - name: Chat on the TigerGraph Discord
+    url: https://discord.gg/dQqApnwy9v
+    about: Talk with other contributors and the TigerGraph team.
+  - name: TigerGraph documentation
+    url: https://www.tigergraph.com/docs/home/
+    about: Questions about TigerGraph itself, GSQL or Savanna.

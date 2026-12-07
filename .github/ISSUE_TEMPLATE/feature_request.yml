@@ -1,0 +1,32 @@
+name: Feature request or new tool idea
+description: Suggest a new tool, option or improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Want to build this yourself? Great! Wait until a maintainer approves the idea on this issue before you start coding. Merged pull requests for approved ideas count toward the monthly Best Contributor award.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who needs it, and what can't they do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+      description: For a new tool, give its name, its inputs, and an example call and response.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to build this myself

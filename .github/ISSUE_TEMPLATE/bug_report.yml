@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in tigergraph-mcp doesn't work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Security problems go to [SECURITY.md](https://github.com/tigergraph/tigergraph-mcp/blob/main/SECURITY.md), not here.**
+        Never paste passwords, tokens or the contents of your `.env` file.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The tool you called, the arguments you passed, and the error or output you got.
+      placeholder: |
+        1. Call tigergraph__get_nodes with {"vertex_type": "Person", "limit": 10}
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: mcp-version
+    attributes:
+      label: tigergraph-mcp version
+      placeholder: "1.0.4"
+    validations:
+      required: true
+  - type: input
+    id: tg-version
+    attributes:
+      label: TigerGraph version
+      placeholder: "4.2.1, or Savanna"
+  - type: input
+    id: env
+    attributes:
+      label: Python version, OS and MCP client
+      placeholder: "Python 3.12, macOS 15, Claude Code"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or traceback
+      render: text

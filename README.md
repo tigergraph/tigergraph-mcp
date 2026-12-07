@@ -2,6 +2,12 @@
 
 <!-- mcp-name: io.github.tigergraph/tigergraph-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/tigergraph-mcp)](https://pypi.org/project/tigergraph-mcp/)
+[![Python](https://img.shields.io/pypi/pyversions/tigergraph-mcp)](https://pypi.org/project/tigergraph-mcp/)
+[![CI](https://github.com/tigergraph/tigergraph-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/tigergraph/tigergraph-mcp/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Discord](https://img.shields.io/discord/640707678297128980?label=Discord&logo=discord)](https://discord.gg/dQqApnwy9v)
+
 Model Context Protocol (MCP) server for TigerGraph — lets AI agents interact with TigerGraph through the MCP standard. All tools use pyTigerGraph's async APIs for optimal performance.
 
 ## Table of Contents
@@ -36,6 +42,9 @@ Model Context Protocol (MCP) server for TigerGraph — lets AI agents interact w
   - [Token Optimization](#token-optimization)
   - [Tool Discovery](#tool-discovery)
 - [Notes](#notes)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
 ## Requirements
 
@@ -1154,3 +1163,17 @@ result = await session.call_tool("tigergraph__get_tool_info",
 - **Error Detection**: GSQL operations include error detection for syntax and semantic errors
 - **Connection Management**: Connections are pooled by profile and reused across requests; pool is released at server shutdown
 - **Performance**: Persistent HTTP connection pool per profile; async non-blocking I/O; `v.outdegree()` for O(1) degree counting; batch operations for multiple vertices/edges
+
+## Contributing
+
+Contributions are welcome. You don't need to find bugs yourself: pick one of the [open issues](https://github.com/tigergraph/tigergraph-mcp/issues), which already describe the problem and what "done" looks like. New here? Start with a [`good first issue`](https://github.com/tigergraph/tigergraph-mcp/labels/good%20first%20issue). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project and claim an issue. Each month, the best merged contribution wins the [Best Contributor of the Month](CONTRIBUTING.md#best-contributor-of-the-month) award. Everyone who takes part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+Questions? Open a [Question](https://github.com/tigergraph/tigergraph-mcp/issues/new/choose) issue or ask on the [TigerGraph Discord](https://discord.gg/dQqApnwy9v).
+
+## Security
+
+Please report security problems privately, never in a public issue. See [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
