@@ -47,7 +47,7 @@ credentials.
 ## Running it
 
 ```bash
-pip install "tigergraph-mcp[llm]" fastapi uvicorn
+pip install "tigergraph-mcp[llm]" fastapi uvicorn langgraph langchain-mcp-adapters langchain-openai
 
 export OPENAI_API_KEY=sk-...
 

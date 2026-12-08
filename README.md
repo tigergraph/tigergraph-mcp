@@ -81,11 +81,13 @@ To serve over HTTP (`--transport streamable-http` or `sse`), also install a web 
 pip install uvicorn starlette
 ```
 
-To enable the `tigergraph__generate_gsql` and `tigergraph__generate_cypher` tools (LLM-powered query generation), install the optional `[llm]` extras (pip only):
+To enable the `tigergraph__generate_gsql` and `tigergraph__generate_cypher` tools (LLM-powered query generation), install the optional `[llm]` extras (pip only), plus the package for your LLM provider:
 
 ```bash
-pip install "tigergraph-mcp[llm]"
+pip install "tigergraph-mcp[llm]" langchain-openai
 ```
+
+The tools call LangChain's `init_chat_model`, which loads the provider's package at call time. The default is OpenAI's `gpt-4o`, so `langchain-openai` and an `OPENAI_API_KEY` are needed out of the box. To use a different model or provider, set `LLM_MODEL` and `LLM_PROVIDER` (either `LLM_MODEL=anthropic:claude-3-5-sonnet` with the provider as a `provider:model` prefix, or `LLM_MODEL=claude-3-5-sonnet` together with `LLM_PROVIDER=anthropic`) and install that provider's package the same way, e.g. `langchain-anthropic`.
 
 
 ## Getting Started
@@ -1146,7 +1148,7 @@ Responses are designed for efficient LLM token usage — no echoing of input par
 ```python
 # Find the right tool
 result = await session.call_tool("tigergraph__discover_tools",
-    arguments={"query": "how to add data to the graph"})
+    arguments={"task_description": "how to add data to the graph"})
 
 # Get a workflow template
 result = await session.call_tool("tigergraph__get_workflow",
