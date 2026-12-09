@@ -357,6 +357,35 @@ class TestLoadVectorsFromCsv(MCPToolTestBase):
         self.assertEqual(resp["data"]["loading_result"]["loaded"], 100)
 
     @patch(PATCH_TARGET)
+    async def test_missing_file_returns_error_when_loading_job_has_no_result(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = None
+
+        result = await load_vectors_from_csv(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/missing/vectors.csv",
+        )
+
+        self.assert_error(result)
+        self.mock_conn.dropLoadingJob.assert_awaited()
+
+    @patch(PATCH_TARGET)
+    async def test_empty_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = {}
+
+        result = await load_vectors_from_csv(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.csv",
+        )
+
+        self.assert_error(result)
+
+    @patch(PATCH_TARGET)
     async def test_drop_before_create_does_not_fail(self, mock_gc):
         """The bug fix: DROP JOB is now separate, so its error doesn't block CREATE."""
         mock_gc.return_value = self.mock_conn
@@ -436,6 +465,35 @@ class TestLoadVectorsFromJson(MCPToolTestBase):
         self.assertEqual(resp["data"]["loading_result"]["loaded"], 200)
 
     @patch(PATCH_TARGET)
+    async def test_missing_file_returns_error_when_loading_job_has_no_result(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = None
+
+        result = await load_vectors_from_json(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/missing/vectors.jsonl",
+        )
+
+        self.assert_error(result)
+        self.mock_conn.dropLoadingJob.assert_awaited()
+
+    @patch(PATCH_TARGET)
+    async def test_empty_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = {}
+
+        result = await load_vectors_from_json(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.jsonl",
+        )
+
+        self.assert_error(result)
+
+    @patch(PATCH_TARGET)
     async def test_drop_before_create_does_not_fail(self, mock_gc):
         mock_gc.return_value = self.mock_conn
         self.mock_conn.dropLoadingJob.side_effect = [
@@ -466,13 +524,14 @@ class TestLoadVectorsFromJson(MCPToolTestBase):
         mock_gc.return_value = self.mock_conn
         self.mock_conn.dropLoadingJob.return_value = {"error": False, "message": "OK"}
         self.mock_conn.gsql.return_value = "OK"
-        self.mock_conn.runLoadingJobWithFile.return_value = {}
+        self.mock_conn.runLoadingJobWithFile.return_value = {"loaded": 1}
 
-        await load_vectors_from_json(
+        result = await load_vectors_from_json(
             vertex_type="Person",
             vector_attribute="emb",
             file_path="/data/v.jsonl",
         )
+        self.assert_success(result)
         create_call = self.mock_conn.gsql.call_args_list[0][0][0]
         self.assertIn('JSON_FILE="true"', create_call)
 

@@ -994,6 +994,9 @@ async def load_vectors_from_csv(
             sep=field_separator,
         )
 
+        if not run_result:
+            raise ValueError("Loading job returned no result")
+
         try:
             await conn.dropLoadingJob(job_name)
         except Exception:
@@ -1102,6 +1105,9 @@ async def load_vectors_from_json(
             fileTag=file_tag,
             jobName=job_name,
         )
+
+        if not run_result:
+            raise ValueError("Loading job returned no result")
 
         try:
             await conn.dropLoadingJob(job_name)
