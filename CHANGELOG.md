@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **Vector file imports now reject missing files and empty loading results.** CSV and JSON vector loaders return an error response before creating a loading job for a missing local file, and do not report success when the job returns no result.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added

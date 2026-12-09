@@ -341,6 +341,14 @@ class TestFetchVector(MCPToolTestBase):
 
 class TestLoadVectorsFromCsv(MCPToolTestBase):
 
+    def setUp(self):
+        super().setUp()
+        file_exists_patcher = patch(
+            "tigergraph_mcp.tools.vector_tools.os.path.isfile", return_value=True
+        )
+        self.file_exists = file_exists_patcher.start()
+        self.addCleanup(file_exists_patcher.stop)
+
     @patch(PATCH_TARGET)
     async def test_success(self, mock_gc):
         mock_gc.return_value = self.mock_conn
@@ -355,6 +363,48 @@ class TestLoadVectorsFromCsv(MCPToolTestBase):
         )
         resp = self.assert_success(result)
         self.assertEqual(resp["data"]["loading_result"]["loaded"], 100)
+
+    @patch(PATCH_TARGET)
+    async def test_missing_file_returns_error_without_creating_loading_job(self, mock_gc):
+        self.file_exists.return_value = False
+
+        result = await load_vectors_from_csv(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/missing/vectors.csv",
+        )
+
+        self.assert_error(result)
+        mock_gc.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_no_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = None
+
+        result = await load_vectors_from_csv(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.csv",
+        )
+
+        self.assert_error(result)
+        self.mock_conn.dropLoadingJob.assert_awaited()
+
+    @patch(PATCH_TARGET)
+    async def test_empty_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = {}
+
+        result = await load_vectors_from_csv(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.csv",
+        )
+
+        self.assert_error(result)
 
     @patch(PATCH_TARGET)
     async def test_drop_before_create_does_not_fail(self, mock_gc):
@@ -420,6 +470,14 @@ class TestLoadVectorsFromCsv(MCPToolTestBase):
 
 class TestLoadVectorsFromJson(MCPToolTestBase):
 
+    def setUp(self):
+        super().setUp()
+        file_exists_patcher = patch(
+            "tigergraph_mcp.tools.vector_tools.os.path.isfile", return_value=True
+        )
+        self.file_exists = file_exists_patcher.start()
+        self.addCleanup(file_exists_patcher.stop)
+
     @patch(PATCH_TARGET)
     async def test_success(self, mock_gc):
         mock_gc.return_value = self.mock_conn
@@ -434,6 +492,48 @@ class TestLoadVectorsFromJson(MCPToolTestBase):
         )
         resp = self.assert_success(result)
         self.assertEqual(resp["data"]["loading_result"]["loaded"], 200)
+
+    @patch(PATCH_TARGET)
+    async def test_missing_file_returns_error_without_creating_loading_job(self, mock_gc):
+        self.file_exists.return_value = False
+
+        result = await load_vectors_from_json(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/missing/vectors.jsonl",
+        )
+
+        self.assert_error(result)
+        mock_gc.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_no_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = None
+
+        result = await load_vectors_from_json(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.jsonl",
+        )
+
+        self.assert_error(result)
+        self.mock_conn.dropLoadingJob.assert_awaited()
+
+    @patch(PATCH_TARGET)
+    async def test_empty_loading_result_returns_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created job"
+        self.mock_conn.runLoadingJobWithFile.return_value = {}
+
+        result = await load_vectors_from_json(
+            vertex_type="Person",
+            vector_attribute="emb",
+            file_path="/data/vectors.jsonl",
+        )
+
+        self.assert_error(result)
 
     @patch(PATCH_TARGET)
     async def test_drop_before_create_does_not_fail(self, mock_gc):
@@ -466,13 +566,14 @@ class TestLoadVectorsFromJson(MCPToolTestBase):
         mock_gc.return_value = self.mock_conn
         self.mock_conn.dropLoadingJob.return_value = {"error": False, "message": "OK"}
         self.mock_conn.gsql.return_value = "OK"
-        self.mock_conn.runLoadingJobWithFile.return_value = {}
+        self.mock_conn.runLoadingJobWithFile.return_value = {"loaded": 1}
 
-        await load_vectors_from_json(
+        result = await load_vectors_from_json(
             vertex_type="Person",
             vector_attribute="emb",
             file_path="/data/v.jsonl",
         )
+        self.assert_success(result)
         create_call = self.mock_conn.gsql.call_args_list[0][0][0]
         self.assertIn('JSON_FILE="true"', create_call)
 
