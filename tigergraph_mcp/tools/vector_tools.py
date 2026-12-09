@@ -16,6 +16,7 @@ TigerGraph Vector Database Operations:
 """
 
 import json
+import os
 from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
@@ -949,6 +950,9 @@ async def load_vectors_from_csv(
     gname = None
 
     try:
+        if not os.path.isfile(file_path):
+            raise FileNotFoundError(f"Vector file not found: {file_path}")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
         gname = conn.graphname
         file_tag = "vec_file"
@@ -1067,6 +1071,9 @@ async def load_vectors_from_json(
     gname = None
 
     try:
+        if not os.path.isfile(file_path):
+            raise FileNotFoundError(f"Vector file not found: {file_path}")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
         gname = conn.graphname
         file_tag = "vec_file"
