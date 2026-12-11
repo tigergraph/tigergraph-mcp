@@ -50,6 +50,7 @@ class TigerGraphToolName(str, Enum):
     # Query Operations
     RUN_QUERY = "tigergraph__run_query"
     RUN_INSTALLED_QUERY = "tigergraph__run_installed_query"
+    RUN_INSTALLED_QUERY_ASYNC = "tigergraph__run_installed_query_async"
     INSTALL_QUERY = "tigergraph__install_query"
     DROP_QUERY = "tigergraph__drop_query"
     AUTHENTICATE = "tigergraph__authenticate"
@@ -59,6 +60,15 @@ class TigerGraphToolName(str, Enum):
     GET_QUERY_DESCRIPTION = "tigergraph__get_query_description"
     IS_QUERY_INSTALLED = "tigergraph__is_query_installed"
     GET_NEIGHBORS = "tigergraph__get_neighbors"
+    GET_RUNNING_QUERIES = "tigergraph__get_running_queries"
+    ABORT_QUERY = "tigergraph__abort_query"
+    GET_QUERY_STATUS = "tigergraph__get_query_status"
+    GET_QUERY_RESULT = "tigergraph__get_query_result"
+    INSTALL_QUERIES = "tigergraph__install_queries"
+    GET_QUERY_INSTALL_STATUS = "tigergraph__get_query_install_status"
+    GET_QUERY_STATISTICS = "tigergraph__get_query_statistics"
+    FIND_SHORTEST_PATH = "tigergraph__find_shortest_path"
+    FIND_ALL_PATHS = "tigergraph__find_all_paths"
 
     # Loading Job Operations
     CREATE_LOADING_JOB = "tigergraph__create_loading_job"
@@ -72,6 +82,7 @@ class TigerGraphToolName(str, Enum):
     GET_VERTEX_COUNT = "tigergraph__get_vertex_count"
     GET_EDGE_COUNT = "tigergraph__get_edge_count"
     GET_NODE_DEGREE = "tigergraph__get_node_degree"
+    GET_SERVER_INFO = "tigergraph__get_server_info"
 
     # GSQL Operations
     GSQL = "tigergraph__gsql"

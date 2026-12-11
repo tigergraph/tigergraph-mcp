@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "tigergraph",
   "displayName": "TigerGraph (Self-Managed MCP)",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Connect to any TigerGraph deployment \u2014 self-managed, on-premise, or a TigerGraph Savanna instance \u2014 using your host and credentials. Explore and evolve the graph schema, run GSQL and Cypher, load data from files and warehouses, and search vector embeddings.",
   "author": {
     "name": "TigerGraph Inc.",

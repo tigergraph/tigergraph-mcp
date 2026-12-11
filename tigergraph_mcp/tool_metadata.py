@@ -7,6 +7,8 @@
 
 """Tool metadata for enhanced LLM guidance."""
 
+import math
+import re
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from enum import Enum
@@ -699,12 +701,23 @@ TOOL_METADATA: Dict[str, ToolMetadata] = {
     "tigergraph__run_installed_query": ToolMetadata(
         category=ToolCategory.QUERY,
         prerequisites=["tigergraph__install_query"],
-        related_tools=["tigergraph__run_query", "tigergraph__install_query"],
+        related_tools=["tigergraph__run_query", "tigergraph__install_query", "tigergraph__run_installed_query_async"],
         common_next_steps=[],
         use_cases=["Running a pre-installed query with parameters", "Production query execution"],
         complexity="basic",
         keywords=["run", "execute", "installed", "query", "parameters"],
         examples=[{"description": "Run an installed query", "parameters": {"graph_name": "MyGraph", "query_name": "myQuery", "params": {"p1": "value"}}}]
+    ),
+
+    "tigergraph__run_installed_query_async": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=["tigergraph__install_query"],
+        related_tools=["tigergraph__run_installed_query", "tigergraph__get_query_status", "tigergraph__get_query_result", "tigergraph__abort_query"],
+        common_next_steps=["tigergraph__get_query_status", "tigergraph__get_query_result"],
+        use_cases=["Starting a long-running query without waiting for it", "Running a query you may need to stop"],
+        complexity="intermediate",
+        keywords=["run", "start", "installed", "query", "background", "async", "detached", "long"],
+        examples=[{"description": "Start an installed query in the background", "parameters": {"graph_name": "MyGraph", "query_name": "pageRank", "params": {"maxIter": 20}}}]
     ),
 
     "tigergraph__install_query": ToolMetadata(
@@ -738,6 +751,116 @@ TOOL_METADATA: Dict[str, ToolMetadata] = {
         complexity="basic",
         keywords=["show", "view", "query", "source", "code"],
         examples=[]
+    ),
+
+    "tigergraph__get_running_queries": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=[],
+        related_tools=["tigergraph__abort_query"],
+        common_next_steps=["tigergraph__abort_query"],
+        use_cases=["Finding the request ID of a long-running query", "Checking what is running on a graph"],
+        complexity="basic",
+        keywords=["running", "queries", "process", "list", "slow", "stuck", "request", "status"],
+        examples=[{"description": "List running queries", "parameters": {}}]
+    ),
+
+    "tigergraph__abort_query": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=["tigergraph__get_running_queries"],
+        related_tools=["tigergraph__get_running_queries"],
+        common_next_steps=["tigergraph__get_running_queries"],
+        use_cases=["Stopping a query that runs too long", "Cancelling a runaway query"],
+        complexity="basic",
+        keywords=["abort", "cancel", "kill", "stop", "terminate", "query", "running"],
+        examples=[{"description": "Abort one query", "parameters": {"request_id": "16842763.RESTPP_1_1.1700000000000.N"}}]
+    ),
+
+    "tigergraph__get_query_status": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=['tigergraph__run_installed_query_async'],
+        related_tools=['tigergraph__get_query_result', 'tigergraph__abort_query', 'tigergraph__run_installed_query_async'],
+        common_next_steps=['tigergraph__get_query_result'],
+        use_cases=['Checking whether a background query has finished', 'Polling a long-running query'],
+        complexity="basic",
+        keywords=['status', 'progress', 'background', 'async', 'detached', 'request', 'finished'],
+        examples=[{"description": 'Check a background query', "parameters": {'request_id': '16842763.RESTPP_1_1.1700000000000.N'}}]
+    ),
+
+    "tigergraph__get_query_result": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=['tigergraph__get_query_status'],
+        related_tools=['tigergraph__get_query_status', 'tigergraph__run_installed_query_async'],
+        common_next_steps=[],
+        use_cases=['Fetching the result of a background query'],
+        complexity="basic",
+        keywords=['result', 'output', 'background', 'async', 'detached', 'fetch'],
+        examples=[{"description": "Fetch a finished query's result", "parameters": {'request_id': '16842763.RESTPP_1_1.1700000000000.N'}}]
+    ),
+
+    "tigergraph__install_queries": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=[],
+        related_tools=['tigergraph__get_query_install_status', 'tigergraph__install_query', 'tigergraph__run_installed_query'],
+        common_next_steps=['tigergraph__get_query_install_status'],
+        use_cases=['Installing many queries without waiting', 'Reinstalling queries after a schema change'],
+        complexity="intermediate",
+        keywords=['install', 'compile', 'queries', 'background', 'async', 'batch'],
+        examples=[{"description": 'Install two queries', "parameters": {'query_names': ['q1', 'q2']}}]
+    ),
+
+    "tigergraph__get_query_install_status": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=['tigergraph__install_queries'],
+        related_tools=['tigergraph__install_queries'],
+        common_next_steps=['tigergraph__run_installed_query'],
+        use_cases=['Checking whether a background install has finished'],
+        complexity="basic",
+        keywords=['install', 'status', 'progress', 'compile'],
+        examples=[{"description": 'Check an install', "parameters": {'request_id': '<request id>'}}]
+    ),
+
+    "tigergraph__get_query_statistics": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=[],
+        related_tools=['tigergraph__get_running_queries', 'tigergraph__abort_query'],
+        common_next_steps=['tigergraph__get_running_queries'],
+        use_cases=['Finding slow queries', 'Measuring query latency and throughput'],
+        complexity="basic",
+        keywords=['statistics', 'performance', 'latency', 'qps', 'slow', 'throughput', 'metrics'],
+        examples=[{"description": 'Last 30 seconds', "parameters": {'seconds': 30}}]
+    ),
+
+    "tigergraph__find_shortest_path": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=[],
+        related_tools=['tigergraph__find_all_paths', 'tigergraph__get_neighbors'],
+        common_next_steps=['tigergraph__get_node'],
+        use_cases=['Finding how two entities are connected', 'Measuring the distance between vertices'],
+        complexity="basic",
+        keywords=['shortest', 'path', 'route', 'connection', 'distance', 'between', 'hops'],
+        examples=[{"description": 'Shortest path between two people', "parameters": {'sources': [{'vertex_type': 'Person', 'vertex_id': 'alice'}], 'targets': [{'vertex_type': 'Person', 'vertex_id': 'bob'}]}}]
+    ),
+
+    "tigergraph__find_all_paths": ToolMetadata(
+        category=ToolCategory.QUERY,
+        prerequisites=[],
+        related_tools=['tigergraph__find_shortest_path', 'tigergraph__get_neighbors'],
+        common_next_steps=['tigergraph__get_node'],
+        use_cases=['Listing every way two entities are connected', 'Tracing money flows between accounts'],
+        complexity="intermediate",
+        keywords=['all', 'paths', 'path', 'route', 'connections', 'between', 'trace'],
+        examples=[{"description": 'All paths up to 3 hops', "parameters": {'sources': [{'vertex_type': 'Account', 'vertex_id': 'a1'}], 'targets': [{'vertex_type': 'Account', 'vertex_id': 'a9'}], 'max_length': 3}}]
+    ),
+
+    "tigergraph__get_server_info": ToolMetadata(
+        category=ToolCategory.UTILITY,
+        prerequisites=[],
+        related_tools=['tigergraph__show_connection', 'tigergraph__list_connections'],
+        common_next_steps=[],
+        use_cases=['Checking that the server is reachable', 'Finding the TigerGraph version'],
+        complexity="basic",
+        keywords=['version', 'server', 'health', 'ping', 'reachable', 'info', 'release'],
+        examples=[{"description": 'Server version', "parameters": {}}]
     ),
 
     "tigergraph__get_query_metadata": ToolMetadata(
@@ -1139,20 +1262,101 @@ def get_tools_by_category(category: ToolCategory) -> List[str]:
     ]
 
 
+# Words that say nothing about which tool is meant.
+_STOPWORDS = frozenset("""
+    a an the to of in on for with and or but from into by at as about
+    i me my we our you your it its this that these those there
+    how what which who when where why do does did is are was were be been
+    can could would should will shall may might must
+    want need like please help let lets just some any all each every
+    using use way new my
+""".split())
+
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+# Plural and other forms that suffix stripping alone does not join up.
+_ALIASES = {
+    "vertice": "vertex",
+    "cancel": "abort",
+    "kill": "abort",
+    "stop": "abort",
+    "terminate": "abort",
+}
+
+# How strongly a word in each part of a tool's metadata ties a task to it.
+_KEYWORD_WEIGHT = 3.0
+_NAME_WEIGHT = 2.0
+_USE_CASE_WEIGHT = 1.0
+
+
+def _stem(word: str) -> str:
+    """Reduce a word to a crude stem, so "queries" matches "query"."""
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 5 and word.endswith("ing"):
+        word = word[:-3]
+        if len(word) > 2 and word[-1] == word[-2]:
+            word = word[:-1]
+    elif len(word) > 4 and word.endswith("ed"):
+        word = word[:-2]
+        if len(word) > 2 and word[-1] == word[-2]:
+            word = word[:-1]
+    elif len(word) > 4 and word.endswith(("ches", "shes", "sses", "xes")):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    return _ALIASES.get(word, word)
+
+
+def _terms(texts) -> set:
+    """The stemmed, meaningful words in some text."""
+    terms = set()
+    for text in texts:
+        for word in _WORD_RE.findall(text.lower()):
+            if word not in _STOPWORDS:
+                terms.add(_stem(word))
+    return terms
+
+
+def _tool_terms(tool_name: str, metadata: ToolMetadata) -> Dict[str, float]:
+    """Each term that describes a tool, with the weight of where it appears."""
+    weights: Dict[str, float] = {}
+    sources = (
+        (metadata.use_cases, _USE_CASE_WEIGHT),
+        ([tool_name.replace("tigergraph__", "")], _NAME_WEIGHT),
+        (metadata.keywords, _KEYWORD_WEIGHT),
+    )
+    for texts, weight in sources:
+        for term in _terms(texts):
+            weights[term] = max(weights.get(term, 0.0), weight)
+    return weights
+
+
 def search_tools_by_keywords(keywords: List[str]) -> List[str]:
-    """Search for tools matching any of the provided keywords."""
-    matching_tools = []
-    keywords_lower = [k.lower() for k in keywords]
-    
-    for tool_name, metadata in TOOL_METADATA.items():
-        # Check if any keyword matches
-        for keyword in keywords_lower:
-            if any(keyword in mk.lower() for mk in metadata.keywords):
-                matching_tools.append(tool_name)
-                break
-            # Also check in use cases
-            if any(keyword in uc.lower() for uc in metadata.use_cases):
-                matching_tools.append(tool_name)
-                break
-    
-    return matching_tools
+    """Tools that match the words of a task, best match first.
+
+    Each word is matched whole, after stemming, against a tool's keywords, its
+    name and its use cases. A word that describes many tools, such as "graph",
+    counts for less than one that describes few, such as "abort".
+    """
+    query = _terms(keywords)
+    if not query:
+        return []
+
+    index = {name: _tool_terms(name, meta) for name, meta in TOOL_METADATA.items()}
+    total = len(index)
+    frequency: Dict[str, int] = {}
+    for weights in index.values():
+        for term in weights:
+            frequency[term] = frequency.get(term, 0) + 1
+
+    scored = []
+    for position, (name, weights) in enumerate(index.items()):
+        score = sum(
+            weights[term] * math.log(1 + total / frequency[term])
+            for term in query if term in weights
+        )
+        if score > 0:
+            scored.append((-score, position, name))
+
+    return [name for _, _, name in sorted(scored)]

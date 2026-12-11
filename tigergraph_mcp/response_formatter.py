@@ -18,6 +18,20 @@ from pydantic import BaseModel
 from mcp.types import TextContent
 
 
+class ErrorTextContent(TextContent):
+    """Text content that reports a failed tool call.
+
+    Identical to ``TextContent`` on the wire. The type alone tells the server
+    to flag the result with ``isError``, so a client that checks the flag sees
+    the failure instead of reading the reply as a success.
+    """
+
+
+def is_error_content(content: List[Any]) -> bool:
+    """Whether a tool's reply reports a failure."""
+    return any(isinstance(item, ErrorTextContent) for item in content)
+
+
 class ToolResponse(BaseModel):
     """Structured response format for all MCP tools.
     
@@ -121,7 +135,8 @@ def format_response(
     # Combine both formats
     full_output = f"```json\n{json_output}\n```\n\n{text_output}"
     
-    return [TextContent(type="text", text=full_output)]
+    content_type = TextContent if success else ErrorTextContent
+    return [content_type(type="text", text=full_output)]
 
 
 def format_success(

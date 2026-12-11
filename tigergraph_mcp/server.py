@@ -25,6 +25,11 @@ from mcp.types import Tool, TextContent, CallToolResult, ListToolsResult
 # rather than the version string so a backport or a fork is handled correctly.
 _SDK_HAS_DECORATORS = hasattr(Server, "list_tools") and hasattr(Server, "call_tool")
 
+
+class _ToolFailed(Exception):
+    """A tool's error reply, raised so the 1.x SDK flags the result."""
+
+
 # An HTTP session's connection pool lives until the process exits unless it is
 # reclaimed: MCP gives no "session closed" signal, and some clients open a
 # session per tool call, so pools would otherwise accumulate one per call.
@@ -52,7 +57,7 @@ def session_sweep_interval() -> float:
 
 from . import call_log, tool_filter
 from .tool_names import TigerGraphToolName
-from .response_formatter import format_error
+from .response_formatter import format_error, is_error_content
 from .connection_manager import (
     ConnectionManager,
     SessionConnectionManager,
@@ -109,6 +114,16 @@ from .tools import (
     get_query_description,
     is_query_installed,
     get_neighbors,
+    get_running_queries,
+    abort_query,
+    run_installed_query_async,
+    get_query_status,
+    get_query_result,
+    install_queries,
+    get_query_install_status,
+    get_query_statistics,
+    find_shortest_path,
+    find_all_paths,
     # Loading job tools
     create_loading_job,
     run_loading_job_with_file,
@@ -120,6 +135,7 @@ from .tools import (
     get_vertex_count,
     get_edge_count,
     get_node_degree,
+    get_server_info,
     # GSQL tools
     gsql,
     generate_gsql,
@@ -204,7 +220,7 @@ class MCPServer:
         if _SDK_HAS_DECORATORS:
             server = Server(name, **version)
             server.list_tools()(self._handle_list_tools)
-            server.call_tool()(self._handle_call_tool)
+            server.call_tool()(self._call_tool_v1)
             return server
 
         return Server(
@@ -469,6 +485,26 @@ class MCPServer:
                         return await is_query_installed(**arguments)
                     case TigerGraphToolName.GET_NEIGHBORS:
                         return await get_neighbors(**arguments)
+                    case TigerGraphToolName.GET_RUNNING_QUERIES:
+                        return await get_running_queries(**arguments)
+                    case TigerGraphToolName.ABORT_QUERY:
+                        return await abort_query(**arguments)
+                    case TigerGraphToolName.RUN_INSTALLED_QUERY_ASYNC:
+                        return await run_installed_query_async(**arguments)
+                    case TigerGraphToolName.GET_QUERY_STATUS:
+                        return await get_query_status(**arguments)
+                    case TigerGraphToolName.GET_QUERY_RESULT:
+                        return await get_query_result(**arguments)
+                    case TigerGraphToolName.INSTALL_QUERIES:
+                        return await install_queries(**arguments)
+                    case TigerGraphToolName.GET_QUERY_INSTALL_STATUS:
+                        return await get_query_install_status(**arguments)
+                    case TigerGraphToolName.GET_QUERY_STATISTICS:
+                        return await get_query_statistics(**arguments)
+                    case TigerGraphToolName.FIND_SHORTEST_PATH:
+                        return await find_shortest_path(**arguments)
+                    case TigerGraphToolName.FIND_ALL_PATHS:
+                        return await find_all_paths(**arguments)
                     # Loading job operations
                     case TigerGraphToolName.CREATE_LOADING_JOB:
                         return await create_loading_job(**arguments)
@@ -489,6 +525,8 @@ class MCPServer:
                         return await get_edge_count(**arguments)
                     case TigerGraphToolName.GET_NODE_DEGREE:
                         return await get_node_degree(**arguments)
+                    case TigerGraphToolName.GET_SERVER_INFO:
+                        return await get_server_info(**arguments)
                     # GSQL operations
                     case TigerGraphToolName.GSQL:
                         return await gsql(**arguments)
@@ -558,6 +596,19 @@ class MCPServer:
                 )
 
     # ------------------------------------------------------------------
+    # MCP 1.x adapter
+    # ------------------------------------------------------------------
+
+    async def _call_tool_v1(self, name: str, arguments: Dict) -> List[TextContent]:
+        content = await self._handle_call_tool(name, arguments)
+        if is_error_content(content):
+            # Every 1.x release turns an exception raised here into a result
+            # flagged ``isError`` carrying the exception's text, while only
+            # later ones accept a CallToolResult returned directly.
+            raise _ToolFailed("\n".join(item.text for item in content))
+        return content
+
+    # ------------------------------------------------------------------
     # MCP 2.x adapters
     #
     # The 2.x SDK passes a ServerRequestContext and expects a result
@@ -573,7 +624,7 @@ class MCPServer:
             params.arguments or {},
             session=getattr(ctx, "session", None),
         )
-        return CallToolResult(content=content)
+        return CallToolResult(content=content, isError=is_error_content(content))
 
 
 async def serve(
