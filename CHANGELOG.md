@@ -5,10 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.5] - 2026-12-10
 
 ### Added
 
+- **List and abort running queries** — `get_running_queries` lists the queries running on a graph with their request IDs, and `abort_query` stops them by request ID. A query that ran too long could previously only be bounded in advance, with `timeout_ms`. `abort_query` needs at least one request ID, or `"all"` to stop every query on the graph, and is marked destructive so clients ask before running it. On TigerGraph 4.1 and 4.2, both tools reach only the queries on the node that receives the request.
+- **Run installed queries in the background** — `run_installed_query_async` starts an installed query and returns its request ID at once instead of waiting for the result. It takes the same arguments as `run_installed_query`. `get_query_status` reports whether the query is still running, and `get_query_result` fetches its result. Before, an agent waited on a long query and could not stop or check it.
+- **Install queries in the background** — `install_queries` installs queries that already exist on the graph without waiting, and `get_query_install_status` reports progress. Requires TigerGraph 4.1 or later.
+- **Path finding** — `find_shortest_path` and `find_all_paths` find how vertices are connected, with optional conditions on the vertices and edges a path may use. Before, this needed a hand-written query.
+- **Query performance statistics** — `get_query_statistics` reports recent completed requests, queries per second and latency percentiles for each query endpoint.
+- **Server version and health** — `get_server_info` reports whether the server is reachable and which version it runs.
+- **`delete_edge` can delete by condition** — a new `where` argument deletes only the edges whose attributes match, and with it the target ID may be left out to match edges to any target of that type. Conditions containing `&`, `#`, `+` or `%` are not supported yet.
+- **`get_vertex_count` can count the latest data** — a new `realtime` argument skips the count cached for up to 30 seconds.
 - **Install in Codex and GitHub Copilot CLI** — the plugin now also has an [Agent Plugins](https://agent-plugins.org) manifest (`plugin.json` and `mcp.json` at the plugin root), which these agents load. They read the connection details from a `.env` file rather than prompting for them.
 
 ### Changed
@@ -17,7 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`discover_tools` recommends the tools that fit the task** — it matched any word of the task as a fragment of a tool's keywords, so common words such as "a" or "the" matched nearly every tool, and results came back in a fixed order rather than by relevance. A task like "cancel a slow running query" returned schema and node tools. Results now fit the task and come back best match first. Tools the server is configured not to serve are no longer recommended.
 - **Failed tool calls are flagged as errors** — a tool that failed returned its error message as an ordinary result, so a client or agent that checks the MCP `isError` flag treated the call as a success. Failures now set the flag, under both the 1.x and 2.x MCP SDKs. The message text is unchanged.
+
+### Security
+
+- **`fetch_vector` escapes vertex IDs** — a vertex ID containing a double quote broke the generated query, and text after the quote was run as GSQL. IDs are now escaped. `fetch_vector` and `search_top_k_similarity` also reject vertex type and attribute names that are not valid identifiers, and `search_top_k_similarity` rejects an `ef` that is not a positive integer, before anything runs.
 
 ## [1.0.4] - 2026-09-28
 
