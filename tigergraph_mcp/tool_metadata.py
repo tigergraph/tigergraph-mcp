@@ -7,6 +7,8 @@
 
 """Tool metadata for enhanced LLM guidance."""
 
+import math
+import re
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from enum import Enum
@@ -1260,20 +1262,101 @@ def get_tools_by_category(category: ToolCategory) -> List[str]:
     ]
 
 
+# Words that say nothing about which tool is meant.
+_STOPWORDS = frozenset("""
+    a an the to of in on for with and or but from into by at as about
+    i me my we our you your it its this that these those there
+    how what which who when where why do does did is are was were be been
+    can could would should will shall may might must
+    want need like please help let lets just some any all each every
+    using use way new my
+""".split())
+
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+# Plural and other forms that suffix stripping alone does not join up.
+_ALIASES = {
+    "vertice": "vertex",
+    "cancel": "abort",
+    "kill": "abort",
+    "stop": "abort",
+    "terminate": "abort",
+}
+
+# How strongly a word in each part of a tool's metadata ties a task to it.
+_KEYWORD_WEIGHT = 3.0
+_NAME_WEIGHT = 2.0
+_USE_CASE_WEIGHT = 1.0
+
+
+def _stem(word: str) -> str:
+    """Reduce a word to a crude stem, so "queries" matches "query"."""
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 5 and word.endswith("ing"):
+        word = word[:-3]
+        if len(word) > 2 and word[-1] == word[-2]:
+            word = word[:-1]
+    elif len(word) > 4 and word.endswith("ed"):
+        word = word[:-2]
+        if len(word) > 2 and word[-1] == word[-2]:
+            word = word[:-1]
+    elif len(word) > 4 and word.endswith(("ches", "shes", "sses", "xes")):
+        word = word[:-2]
+    elif len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    return _ALIASES.get(word, word)
+
+
+def _terms(texts) -> set:
+    """The stemmed, meaningful words in some text."""
+    terms = set()
+    for text in texts:
+        for word in _WORD_RE.findall(text.lower()):
+            if word not in _STOPWORDS:
+                terms.add(_stem(word))
+    return terms
+
+
+def _tool_terms(tool_name: str, metadata: ToolMetadata) -> Dict[str, float]:
+    """Each term that describes a tool, with the weight of where it appears."""
+    weights: Dict[str, float] = {}
+    sources = (
+        (metadata.use_cases, _USE_CASE_WEIGHT),
+        ([tool_name.replace("tigergraph__", "")], _NAME_WEIGHT),
+        (metadata.keywords, _KEYWORD_WEIGHT),
+    )
+    for texts, weight in sources:
+        for term in _terms(texts):
+            weights[term] = max(weights.get(term, 0.0), weight)
+    return weights
+
+
 def search_tools_by_keywords(keywords: List[str]) -> List[str]:
-    """Search for tools matching any of the provided keywords."""
-    matching_tools = []
-    keywords_lower = [k.lower() for k in keywords]
-    
-    for tool_name, metadata in TOOL_METADATA.items():
-        # Check if any keyword matches
-        for keyword in keywords_lower:
-            if any(keyword in mk.lower() for mk in metadata.keywords):
-                matching_tools.append(tool_name)
-                break
-            # Also check in use cases
-            if any(keyword in uc.lower() for uc in metadata.use_cases):
-                matching_tools.append(tool_name)
-                break
-    
-    return matching_tools
+    """Tools that match the words of a task, best match first.
+
+    Each word is matched whole, after stemming, against a tool's keywords, its
+    name and its use cases. A word that describes many tools, such as "graph",
+    counts for less than one that describes few, such as "abort".
+    """
+    query = _terms(keywords)
+    if not query:
+        return []
+
+    index = {name: _tool_terms(name, meta) for name, meta in TOOL_METADATA.items()}
+    total = len(index)
+    frequency: Dict[str, int] = {}
+    for weights in index.values():
+        for term in weights:
+            frequency[term] = frequency.get(term, 0) + 1
+
+    scored = []
+    for position, (name, weights) in enumerate(index.items()):
+        score = sum(
+            weights[term] * math.log(1 + total / frequency[term])
+            for term in query if term in weights
+        )
+        if score > 0:
+            scored.append((-score, position, name))
+
+    return [name for _, _, name in sorted(scored)]
