@@ -62,6 +62,16 @@ from .query_tools import (
     drop_query_tool,
     is_query_installed_tool,
     get_neighbors_tool,
+    get_running_queries_tool,
+    abort_query_tool,
+    run_installed_query_async_tool,
+    get_query_status_tool,
+    get_query_result_tool,
+    install_queries_tool,
+    get_query_install_status_tool,
+    get_query_statistics_tool,
+    find_shortest_path_tool,
+    find_all_paths_tool,
 )
 from .data_tools import (
     create_loading_job_tool,
@@ -71,7 +81,7 @@ from .data_tools import (
     get_loading_job_status_tool,
     drop_loading_job_tool,
 )
-from .statistics_tools import get_vertex_count_tool, get_edge_count_tool, get_node_degree_tool
+from .statistics_tools import get_vertex_count_tool, get_edge_count_tool, get_node_degree_tool, get_server_info_tool
 from .gsql_tools import gsql_tool, generate_gsql_query_tool, generate_cypher_query_tool
 from .vector_tools import (
     # Vector schema tools
@@ -165,6 +175,16 @@ _ALL_TOOLS: List[Tool] = [
     get_query_description_tool,
     is_query_installed_tool,
     get_neighbors_tool,
+    get_running_queries_tool,
+    abort_query_tool,
+    run_installed_query_async_tool,
+    get_query_status_tool,
+    get_query_result_tool,
+    install_queries_tool,
+    get_query_install_status_tool,
+    get_query_statistics_tool,
+    find_shortest_path_tool,
+    find_all_paths_tool,
     # Loading job tools
     create_loading_job_tool,
     run_loading_job_with_file_tool,
@@ -176,6 +196,7 @@ _ALL_TOOLS: List[Tool] = [
     get_vertex_count_tool,
     get_edge_count_tool,
     get_node_degree_tool,
+    get_server_info_tool,
     # GSQL tools
     gsql_tool,
     generate_gsql_query_tool,

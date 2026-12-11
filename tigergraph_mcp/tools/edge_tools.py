@@ -76,7 +76,8 @@ class DeleteEdgeToolInput(BaseModel):
     source_vertex_id: Union[str, int] = Field(..., description="ID of the source vertex.")
     edge_type: str = Field(..., description="Type of the edge.")
     target_vertex_type: str = Field(..., description="Type of the target vertex.")
-    target_vertex_id: Union[str, int] = Field(..., description="ID of the target vertex.")
+    target_vertex_id: Optional[Union[str, int]] = Field(None, description="ID of the target vertex. May be omitted only together with 'where', to delete the matching edges to any target of this type.")
+    where: Optional[str] = Field(None, description="Only delete edges whose attributes meet this condition, such as 'amount>100'.")
 
 
 class DeleteEdgesToolInput(BaseModel):
@@ -547,25 +548,37 @@ async def delete_edge(
     source_vertex_id: Union[str, int],
     edge_type: str,
     target_vertex_type: str,
-    target_vertex_id: Union[str, int],
+    target_vertex_id: Optional[Union[str, int]] = None,
+    where: Optional[str] = None,
     profile: Optional[str] = None,
     graph_name: Optional[str] = None,
 ) -> List[TextContent]:
-    """Delete an edge from the graph."""
+    """Delete an edge, or the edges from a vertex that meet a condition."""
     try:
+        where = (where or "").strip()
+        no_target = target_vertex_id is None or target_vertex_id == ""
+        # Without a target ID, every edge of this type from the source would
+        # go; a condition is required so that never happens by omission.
+        if no_target and not where:
+            raise ValueError("target_vertex_id is required unless 'where' is given")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
-        await conn.delEdges(
+        result = await conn.delEdges(
             sourceVertexType=source_vertex_type,
             sourceVertexId=str(source_vertex_id),
             edgeType=edge_type,
             targetVertexType=target_vertex_type,
-            targetVertexId=str(target_vertex_id),
+            targetVertexId="" if no_target else str(target_vertex_id),
+            where=where,
         )
-        
+        deleted = sum(result.values()) if isinstance(result, dict) else result
+
+        target = f"to '{target_vertex_id}'" if not no_target else f"to any {target_vertex_type}"
+        condition = f" where {where}" if where else ""
         return format_success(
             operation="delete_edge",
-            summary=f"Success: Edge '{edge_type}' from '{source_vertex_id}' to '{target_vertex_id}' deleted successfully",
-            data=None,  # Simple success
+            summary=f"Success: Deleted '{edge_type}' edges from '{source_vertex_id}' {target}{condition}",
+            data={"deleted_count": deleted} if deleted is not None else None,
             suggestions=[
                 f"Verify deletion: has_edge(source_vertex_type='{source_vertex_type}', source_vertex_id='{source_vertex_id}', edge_type='{edge_type}', target_vertex_type='{target_vertex_type}', target_vertex_id='{target_vertex_id}')",
                 "Warning: This operation is permanent and cannot be undone",

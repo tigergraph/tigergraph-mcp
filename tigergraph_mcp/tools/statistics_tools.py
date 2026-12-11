@@ -7,6 +7,7 @@
 
 """Statistics tools for MCP."""
 
+import re
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
@@ -18,11 +19,15 @@ from .gsql_text import gsql_identifier, gsql_identifier_list, gsql_string
 from pyTigerGraph.common.exception import TigerGraphException
 
 
+_VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
+
+
 class GetVertexCountToolInput(BaseModel):
     """Input schema for getting vertex count."""
     profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
     graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
     vertex_type: Optional[str] = Field(None, description="Type of vertices to count. If not provided, counts all types.")
+    realtime: bool = Field(False, description="Count the latest data. By default the count may be up to 30 seconds old.")
 
 
 class GetEdgeCountToolInput(BaseModel):
@@ -30,6 +35,11 @@ class GetEdgeCountToolInput(BaseModel):
     profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
     graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
     edge_type: Optional[str] = Field(None, description="Type of edges to count. If not provided, counts all types.")
+
+
+class GetServerInfoToolInput(BaseModel):
+    """Input schema for server information."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
 
 
 class GetNodeDegreeToolInput(BaseModel):
@@ -41,6 +51,15 @@ class GetNodeDegreeToolInput(BaseModel):
     edge_type: Optional[str] = Field(None, description="Type of edges to count. If not provided, counts all edge types.")
     direction: Optional[str] = Field("both", description="Direction of edges: 'outgoing', 'incoming', or 'both'.")
 
+
+get_server_info_tool = Tool(
+    name=TigerGraphToolName.GET_SERVER_INFO,
+    description=(
+        "Check that the TigerGraph server is reachable and report its version and the versions "
+        "of its components. Useful before relying on a feature that needs a recent version."
+    ),
+    inputSchema=GetServerInfoToolInput.model_json_schema(),
+)
 
 get_vertex_count_tool = Tool(
     name=TigerGraphToolName.GET_VERTEX_COUNT,
@@ -64,6 +83,7 @@ get_node_degree_tool = Tool(
 async def get_vertex_count(
     profile: Optional[str] = None,
     vertex_type: Optional[str] = None,
+    realtime: bool = False,
     graph_name: Optional[str] = None,
 ) -> List[TextContent]:
     """Get vertex count."""
@@ -71,7 +91,7 @@ async def get_vertex_count(
         conn = get_connection(profile=profile, graph_name=graph_name)
 
         if vertex_type and vertex_type != "*":
-            count = await conn.getVertexCount(vertex_type)
+            count = await conn.getVertexCount(vertex_type, realtime=realtime)
             
             return format_success(
                 operation="get_vertex_count",
@@ -90,7 +110,7 @@ async def get_vertex_count(
             vertex_types = await conn.getVertexTypes()
             counts = {}
             for vtype in vertex_types:
-                counts[vtype] = await conn.getVertexCount(vtype)
+                counts[vtype] = await conn.getVertexCount(vtype, realtime=realtime)
             total = sum(counts.values())
             
             return format_success(
@@ -335,3 +355,63 @@ async def get_node_degree(
             }
         )
 
+
+
+async def get_server_info(profile: Optional[str] = None) -> List[TextContent]:
+    """Reachability and version of the server.
+
+    A version report proves the server is up, so the health check is only
+    used when the version request fails: it tells a server that is down from
+    one that is up but did not report a version.
+    """
+    try:
+        conn = get_connection(profile=profile)
+    except Exception as e:
+        return format_error(operation="get_server_info", error=e, context={"profile": profile})
+
+    data: dict = {"host": conn.host}
+    try:
+        try:
+            components = await conn.getVersion()
+        except (IndexError, ValueError):
+            # pyTigerGraph reads the report by line position; if the layout
+            # differs, fall back to the raw text and find the product line.
+            raw = await conn.getVersion(raw=True)
+            data["version_report"] = raw
+            product = next(
+                (line for line in str(raw).splitlines() if line.strip().startswith("product")), "")
+        else:
+            data["components"] = components
+            product = next(
+                (c.get("version", "") for c in components or [] if c.get("name") == "product"), "")
+    except Exception as version_error:
+        try:
+            await conn.ping()
+        except Exception as ping_error:
+            return format_error(
+                operation="get_server_info",
+                error=Exception(f"Server not reachable: {ping_error}"),
+                context={"host": conn.host},
+            )
+        data["reachable"] = True
+        data["unavailable"] = [f"version: {version_error}"]
+        return format_success(
+            operation="get_server_info",
+            summary=f"TigerGraph at {conn.host} is reachable; its version could not be read",
+            data=data,
+            suggestions=["Check the credentials: the version report needs an authenticated request"],
+        )
+
+    data["reachable"] = True
+    match = _VERSION_RE.search(product or "")
+    if match:
+        data["version"] = match.group(0)
+    version = data.get("version")
+    return format_success(
+        operation="get_server_info",
+        summary=(
+            f"TigerGraph {version} at {conn.host}" if version
+            else f"TigerGraph at {conn.host} is reachable; its version was not in the report"
+        ),
+        data=data,
+    )

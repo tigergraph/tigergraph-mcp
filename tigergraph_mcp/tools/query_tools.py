@@ -8,7 +8,7 @@
 """Query operation tools for MCP."""
 
 import json
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
 
@@ -57,6 +57,10 @@ class RunInstalledQueryToolInput(BaseModel):
     replica: Optional[int] = Field(None, description="Replica to run the query on, in a cluster with more than one replica.")
 
 
+class RunInstalledQueryAsyncToolInput(RunInstalledQueryToolInput):
+    """Input schema for starting an installed query in the background."""
+
+
 class InstallQueryToolInput(BaseModel):
     """Input schema for installing a query."""
     profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
@@ -69,6 +73,95 @@ class ShowQueryToolInput(BaseModel):
     profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
     graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
     query_name: str = Field(..., description="Name of the query to show.")
+
+
+class GetRunningQueriesToolInput(BaseModel):
+    """Input schema for listing running queries."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+
+
+class AbortQueryToolInput(BaseModel):
+    """Input schema for aborting running queries."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    request_id: Union[str, List[str]] = Field(
+        ...,
+        description=(
+            "Request ID of the query to abort, or a list of request IDs, as listed by "
+            "'get_running_queries'. Pass \"all\" to abort every query running on the graph."
+        ),
+    )
+
+
+class GetQueryStatusToolInput(BaseModel):
+    """Input schema for checking queries started in the background."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    request_id: Optional[str] = Field(None, description="Request ID returned by 'run_installed_query_async'. Omit to list every background query on the graph.")
+
+
+class GetQueryResultToolInput(BaseModel):
+    """Input schema for fetching the result of a background query."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    request_id: str = Field(..., description="Request ID returned by 'run_installed_query_async'.")
+
+
+class InstallQueriesToolInput(BaseModel):
+    """Input schema for installing created queries in the background."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    query_names: List[str] = Field(..., description="Names of queries that already exist on the graph. Use [\"all\"] to install every query.")
+    force: bool = Field(False, description="Reinstall queries that are already installed.")
+
+
+class GetQueryInstallStatusToolInput(BaseModel):
+    """Input schema for checking a background install."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    request_id: str = Field(..., description="Request ID returned by 'install_queries'.")
+
+
+class GetQueryStatisticsToolInput(BaseModel):
+    """Input schema for query performance statistics."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    seconds: int = Field(10, description="How many recent seconds to report on, from 1 to 59.")
+    segments: Optional[int] = Field(None, description="Number of latency percentile segments, from 1 to 100. Default is 10.")
+
+
+class VertexRef(BaseModel):
+    vertex_type: str = Field(..., description="Vertex type.")
+    vertex_id: Union[str, int] = Field(..., description="Vertex ID.")
+
+
+class PathFilter(BaseModel):
+    type: str = Field(..., description="Vertex or edge type the condition applies to.")
+    condition: str = Field(..., description="Condition on that type's attributes, such as 'amount > 100'.")
+
+
+class FindShortestPathToolInput(BaseModel):
+    """Input schema for finding shortest paths."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    sources: List[VertexRef] = Field(..., description="Start vertices.")
+    targets: List[VertexRef] = Field(..., description="End vertices.")
+    max_length: Optional[int] = Field(None, description="Longest path to consider, in hops. Default is 6.")
+    all_shortest_paths: bool = Field(False, description="Return every shortest path instead of one.")
+    vertex_filters: Optional[List[PathFilter]] = Field(None, description="Only pass through vertices that meet these conditions.")
+    edge_filters: Optional[List[PathFilter]] = Field(None, description="Only follow edges that meet these conditions.")
+
+
+class FindAllPathsToolInput(BaseModel):
+    """Input schema for finding all paths."""
+    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
+    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
+    sources: List[VertexRef] = Field(..., description="Start vertices.")
+    targets: List[VertexRef] = Field(..., description="End vertices.")
+    max_length: int = Field(..., description="Longest path to consider, in hops. Keep it small: the number of paths grows quickly.")
+    vertex_filters: Optional[List[PathFilter]] = Field(None, description="Only pass through vertices that meet these conditions.")
+    edge_filters: Optional[List[PathFilter]] = Field(None, description="Only follow edges that meet these conditions.")
 
 
 class GetQueryMetadataToolInput(BaseModel):
@@ -413,6 +506,185 @@ is_query_installed_tool = Tool(
     inputSchema=IsQueryInstalledToolInput.model_json_schema(),
 )
 
+get_running_queries_tool = Tool(
+    name=TigerGraphToolName.GET_RUNNING_QUERIES,
+    description=(
+        "List the queries currently running on a graph, with the request ID of each.\n\n"
+
+        "**Use When:**\n"
+        "  • A query is taking too long and you need its request ID to abort it\n"
+        "  • Checking what is running on the graph\n\n"
+
+        "**Quick Start:**\n"
+        "```json\n"
+        "{}\n"
+        "```\n\n"
+
+        "**Related Tools:** abort_query, run_installed_query, run_query"
+    ),
+    inputSchema=GetRunningQueriesToolInput.model_json_schema(),
+)
+
+abort_query_tool = Tool(
+    name=TigerGraphToolName.ABORT_QUERY,
+    description=(
+        "Abort running queries on a graph by request ID.\n\n"
+
+        "**Use When:**\n"
+        "  • Stopping a query that runs too long or uses too many resources\n\n"
+
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "request_id": "16842763.RESTPP_1_1.1700000000000.N"\n'
+        "}\n"
+        "```\n\n"
+
+        "**Tips:**\n"
+        "  • Get request IDs with 'get_running_queries'\n"
+        "  • Pass a list to abort several queries at once\n"
+        "  • \"all\" aborts every query running on the graph, including other users' queries\n\n"
+
+        "**Related Tools:** get_running_queries"
+    ),
+    inputSchema=AbortQueryToolInput.model_json_schema(),
+)
+
+run_installed_query_async_tool = Tool(
+    name=TigerGraphToolName.RUN_INSTALLED_QUERY_ASYNC,
+    description=(
+        "Start an installed GSQL query in the background and return its request ID at once, "
+        "without waiting for the result.\n\n"
+        "**Use When:**\n"
+        "  • The query may run for a long time\n"
+        "  • You want to check on the query or stop it while it runs\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "query_name": "pageRank",\n'
+        '  "params": {"maxIter": 20}\n'
+        "}\n"
+        "```\n\n"
+        "**Next Steps:** check progress with 'get_query_status', fetch the result with "
+        "'get_query_result', or stop the query with 'abort_query'.\n\n"
+        "**Related Tools:** run_installed_query, get_query_status, get_query_result, abort_query"
+    ),
+    inputSchema=RunInstalledQueryAsyncToolInput.model_json_schema(),
+)
+
+get_query_status_tool = Tool(
+    name=TigerGraphToolName.GET_QUERY_STATUS,
+    description=(
+        "Check queries started with 'run_installed_query_async': running, success, timeout or aborted.\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "request_id": "16842763.RESTPP_1_1.1700000000000.N"\n'
+        "}\n"
+        "```\n\n"
+        "**Related Tools:** get_query_result, abort_query, run_installed_query_async"
+    ),
+    inputSchema=GetQueryStatusToolInput.model_json_schema(),
+)
+
+get_query_result_tool = Tool(
+    name=TigerGraphToolName.GET_QUERY_RESULT,
+    description=(
+        "Fetch the result of a query started with 'run_installed_query_async', once it has finished.\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "request_id": "16842763.RESTPP_1_1.1700000000000.N"\n'
+        "}\n"
+        "```\n\n"
+        "**Related Tools:** get_query_status, run_installed_query_async"
+    ),
+    inputSchema=GetQueryResultToolInput.model_json_schema(),
+)
+
+install_queries_tool = Tool(
+    name=TigerGraphToolName.INSTALL_QUERIES,
+    description=(
+        "Install queries that already exist on the graph, in the background, and return a request ID at once. "
+        "Use it when installing takes long. Requires TigerGraph 4.1 or later.\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "query_names": ["getPersonFriends", "pageRank"]\n'
+        "}\n"
+        "```\n\n"
+        "**Tips:**\n"
+        "  • To create and install one query in a single step, use 'install_query'\n"
+        "  • Check progress with 'get_query_install_status'\n\n"
+        "**Related Tools:** get_query_install_status, install_query, run_installed_query"
+    ),
+    inputSchema=InstallQueriesToolInput.model_json_schema(),
+)
+
+get_query_install_status_tool = Tool(
+    name=TigerGraphToolName.GET_QUERY_INSTALL_STATUS,
+    description=(
+        "Check a background install started with 'install_queries'. The overall state can be SUCCESS "
+        "even when some queries failed, so check the state of each query.\n\n"
+        "**Related Tools:** install_queries"
+    ),
+    inputSchema=GetQueryInstallStatusToolInput.model_json_schema(),
+)
+
+get_query_statistics_tool = Tool(
+    name=TigerGraphToolName.GET_QUERY_STATISTICS,
+    description=(
+        "Get recent performance of each query endpoint on a graph: completed requests, queries per second "
+        "and latency percentiles. Returns nothing when no query ran in the period.\n\n"
+        "**Use When:**\n"
+        "  • Finding which queries are slow\n"
+        "  • Checking load before running a heavy query\n\n"
+        "**Related Tools:** get_running_queries, abort_query"
+    ),
+    inputSchema=GetQueryStatisticsToolInput.model_json_schema(),
+)
+
+find_shortest_path_tool = Tool(
+    name=TigerGraphToolName.FIND_SHORTEST_PATH,
+    description=(
+        "Find the shortest path between source and target vertices.\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "sources": [{"vertex_type": "Person", "vertex_id": "alice"}],\n'
+        '  "targets": [{"vertex_type": "Person", "vertex_id": "bob"}],\n'
+        '  "max_length": 4\n'
+        "}\n"
+        "```\n\n"
+        "**Tips:**\n"
+        "  • The result lists the vertices and edges on the path(s), not in path order\n"
+        "  • Use filters to keep the path to certain vertices or edges\n\n"
+        "**Related Tools:** find_all_paths, get_neighbors"
+    ),
+    inputSchema=FindShortestPathToolInput.model_json_schema(),
+)
+
+find_all_paths_tool = Tool(
+    name=TigerGraphToolName.FIND_ALL_PATHS,
+    description=(
+        "Find all paths, up to a maximum length, between source and target vertices. "
+        "Paths may include loops.\n\n"
+        "**Quick Start:**\n"
+        "```json\n"
+        "{\n"
+        '  "sources": [{"vertex_type": "Account", "vertex_id": "a1"}],\n'
+        '  "targets": [{"vertex_type": "Account", "vertex_id": "a9"}],\n'
+        '  "max_length": 3\n'
+        "}\n"
+        "```\n\n"
+        "**Tips:**\n"
+        "  • Keep max_length small; the number of paths grows quickly\n"
+        "  • The result lists the vertices and edges on the paths, not in path order\n\n"
+        "**Related Tools:** find_shortest_path, get_neighbors"
+    ),
+    inputSchema=FindAllPathsToolInput.model_json_schema(),
+)
+
 get_neighbors_tool = Tool(
     name=TigerGraphToolName.GET_NEIGHBORS,
     description=(
@@ -542,18 +814,8 @@ async def run_installed_query(
     """Run an installed query, optionally bounding its time and resources."""
     try:
         conn = get_connection(profile=profile, graph_name=graph_name)
-        limits = {
-            "timeout": (timeout_ms, "timeout_ms"),
-            "sizeLimit": (size_limit_bytes, "size_limit_bytes"),
-            "threadLimit": (thread_limit, "thread_limit"),
-            "memoryLimit": (memory_limit_mb, "memory_limit_mb"),
-            "replica": (replica, "replica"),
-        }
-        kwargs = {
-            key: positive_int(value, name)
-            for key, (value, name) in limits.items()
-            if value is not None
-        }
+        kwargs = _query_limits(timeout_ms, size_limit_bytes, thread_limit,
+                               memory_limit_mb, replica)
         result = await conn.runInstalledQuery(query_name, params or {}, **kwargs)
         
         return format_success(
@@ -583,6 +845,65 @@ async def run_installed_query(
                 "parameters": params or {},
                 "graph_name": graph_name or "default"
             }
+        )
+
+
+def _query_limits(timeout_ms, size_limit_bytes, thread_limit, memory_limit_mb, replica):
+    """Map the limit arguments to runInstalledQuery keywords, validating each."""
+    limits = {
+        "timeout": (timeout_ms, "timeout_ms"),
+        "sizeLimit": (size_limit_bytes, "size_limit_bytes"),
+        "threadLimit": (thread_limit, "thread_limit"),
+        "memoryLimit": (memory_limit_mb, "memory_limit_mb"),
+        "replica": (replica, "replica"),
+    }
+    return {
+        key: positive_int(value, name)
+        for key, (value, name) in limits.items()
+        if value is not None
+    }
+
+
+async def run_installed_query_async(
+    query_name: str,
+    params: Optional[Dict[str, Any]] = None,
+    timeout_ms: Optional[int] = None,
+    size_limit_bytes: Optional[int] = None,
+    thread_limit: Optional[int] = None,
+    memory_limit_mb: Optional[int] = None,
+    replica: Optional[int] = None,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Start an installed query in the background and return its request ID."""
+    try:
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        kwargs = _query_limits(timeout_ms, size_limit_bytes, thread_limit,
+                               memory_limit_mb, replica)
+        # Detached mode is only documented for POST.
+        request_id = await conn.runInstalledQuery(
+            query_name, params or {}, runAsync=True, usePost=True, **kwargs)
+        return format_success(
+            operation="run_installed_query_async",
+            summary=f"Started query '{query_name}' in the background",
+            data={"query_name": query_name, "parameters": params or {},
+                  "request_id": request_id},
+            suggestions=[
+                f"Check progress: get_query_status(request_id='{request_id}')",
+                f"Fetch the result when done: get_query_result(request_id='{request_id}')",
+                f"Stop it: abort_query(request_id='{request_id}')",
+            ],
+            metadata={"graph_name": conn.graphname, "execution_mode": "detached"},
+        )
+    except Exception as e:
+        return format_error(
+            operation="run_installed_query_async",
+            error=e,
+            context={
+                "query_name": query_name,
+                "parameters": params or {},
+                "graph_name": graph_name or "default",
+            },
         )
 
 
@@ -967,3 +1288,373 @@ async def get_neighbors(
             }
         )
 
+
+
+def _results(response: Any) -> Any:
+    """The ``results`` part of a REST++ response, or the response itself."""
+    if isinstance(response, dict) and "results" in response:
+        return response["results"]
+    return response
+
+
+def _as_list(value: Any) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+async def get_running_queries(
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """List the queries running on a graph."""
+    try:
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        queries = _as_list(_results(await conn.getRunningQueries()))
+
+        return format_success(
+            operation="get_running_queries",
+            summary=f"{len(queries)} running quer{'y' if len(queries) == 1 else 'ies'} on graph '{conn.graphname}'",
+            data={"queries": queries, "count": len(queries)},
+            suggestions=[s for s in [
+                "Abort a query: abort_query(request_id='<requestid>')" if queries else None,
+            ] if s is not None],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="get_running_queries",
+            error=e,
+            context={"graph_name": graph_name or "default"},
+        )
+
+
+async def abort_query(
+    request_id: Union[str, List[str]],
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Abort running queries by request ID, or all of them with "all"."""
+    try:
+        # Without a request ID, TigerGraph aborts every running query on the
+        # graph. That must only happen when "all" is asked for explicitly.
+        ids = [request_id] if isinstance(request_id, str) else list(request_id or [])
+        ids = [str(i).strip() for i in ids]
+        if not ids or any(not i for i in ids):
+            raise ValueError(
+                "request_id must name at least one query; use 'get_running_queries' to find it, "
+                "or pass \"all\" to abort every running query"
+            )
+        if "all" in ids and len(ids) > 1:
+            raise ValueError("\"all\" cannot be combined with other request IDs")
+
+        conn = get_connection(profile=profile, graph_name=graph_name)
+
+        # The endpoint takes a single request ID per call.
+        results, failed = [], []
+        for rid in dict.fromkeys(ids):
+            try:
+                results.append({"request_id": rid, "result": _results(await conn.abortQuery(request_id=rid))})
+            except Exception as e:
+                failed.append({"request_id": rid, "error": str(e)})
+
+        if not results:
+            raise Exception("; ".join(f"{f['request_id']}: {f['error']}" for f in failed))
+
+        target = "all running queries" if ids == ["all"] else ", ".join(r["request_id"] for r in results)
+        data = {"results": results}
+        if failed:
+            data["failed"] = failed
+        return format_success(
+            operation="abort_query",
+            summary=(
+                f"Abort requested for {target} on graph '{conn.graphname}'"
+                + (f"; {len(failed)} failed" if failed else "")
+            ),
+            data=data,
+            suggestions=[
+                "Check what is still running: get_running_queries()",
+            ],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="abort_query",
+            error=e,
+            context={"request_id": request_id, "graph_name": graph_name or "default"},
+        )
+
+
+def _vertex_pairs(vertices: Any, what: str) -> List[tuple]:
+    """(type, id) pairs from a list of {"vertex_type", "vertex_id"} items."""
+    pairs = []
+    for v in _as_list(vertices):
+        if isinstance(v, BaseModel):
+            v = v.model_dump()
+        vtype, vid = (v or {}).get("vertex_type"), (v or {}).get("vertex_id")
+        if not vtype or vid is None or vid == "":
+            raise ValueError(f"Each of {what} needs 'vertex_type' and 'vertex_id'")
+        pairs.append((gsql_identifier(vtype, "vertex_type"), vid))
+    if not pairs:
+        raise ValueError(f"{what} must name at least one vertex")
+    return pairs
+
+
+def _path_filters(filters: Any) -> Optional[List[Dict[str, str]]]:
+    result = []
+    for f in _as_list(filters):
+        if isinstance(f, BaseModel):
+            f = f.model_dump()
+        if not (f or {}).get("type") or not (f or {}).get("condition"):
+            raise ValueError("Each filter needs 'type' and 'condition'")
+        result.append({"type": f["type"], "condition": f["condition"]})
+    return result or None
+
+
+def _path_summary(result: Any) -> Dict[str, Any]:
+    """Vertex and edge counts of a path result, where the shape allows."""
+    vertices = edges = 0
+    for item in _as_list(result):
+        if isinstance(item, dict):
+            vertices += len(item.get("vertices", []) or [])
+            edges += len(item.get("edges", []) or [])
+    return {"vertex_count": vertices, "edge_count": edges}
+
+
+async def get_query_status(
+    request_id: Optional[str] = None,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Status of queries started in detached mode."""
+    try:
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        result = await conn.checkQueryStatus(request_id.strip() if request_id else "")
+        return format_success(
+            operation="get_query_status",
+            summary=(
+                f"Status of query '{request_id}'" if request_id
+                else f"Status of background queries on graph '{conn.graphname}'"
+            ),
+            data={"status": result},
+            suggestions=[
+                "When a query shows 'success', fetch it with get_query_result(request_id=...)",
+            ],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="get_query_status",
+            error=e,
+            context={"request_id": request_id, "graph_name": graph_name or "default"},
+        )
+
+
+async def get_query_result(
+    request_id: str,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Result of a query started in detached mode."""
+    try:
+        if not request_id or not str(request_id).strip():
+            raise ValueError("request_id must not be empty")
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        result = await conn.getQueryResult(str(request_id).strip())
+        return format_success(
+            operation="get_query_result",
+            summary=f"Result of query '{request_id}'",
+            data={"request_id": request_id, "result": result},
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="get_query_result",
+            error=e,
+            context={"request_id": request_id, "graph_name": graph_name or "default"},
+            suggestions=[
+                "A query that is still running has no result yet: check get_query_status(request_id=...)",
+                "Results are only kept for queries started with run_installed_query_async",
+            ],
+        )
+
+
+async def install_queries(
+    query_names: List[str],
+    force: bool = False,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Start installing existing queries in the background."""
+    try:
+        names = [str(n).strip() for n in _as_list(query_names)]
+        if not names or any(not n for n in names):
+            raise ValueError("query_names must name at least one query, or [\"all\"]")
+        if names != ["all"] and names != ["*"]:
+            names = [gsql_identifier(n, "query name") for n in names]
+
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        result = await conn.installQueries(names, flag="-force" if force else None, wait=False)
+        request_id = result.get("requestId") if isinstance(result, dict) else None
+
+        return format_success(
+            operation="install_queries",
+            summary=(
+                f"Started installing {', '.join(names)}" if request_id
+                else f"Install of {', '.join(names)} returned"
+            ),
+            data={"query_names": names, "request_id": request_id, "result": result},
+            suggestions=[s for s in [
+                f"Check progress: get_query_install_status(request_id='{request_id}')" if request_id else None,
+            ] if s is not None],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="install_queries",
+            error=e,
+            context={"query_names": query_names, "graph_name": graph_name or "default"},
+        )
+
+
+async def get_query_install_status(
+    request_id: str,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Status of a background query install."""
+    try:
+        if not request_id or not str(request_id).strip():
+            raise ValueError("request_id must not be empty")
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        result = await conn.getQueryInstallationStatus(str(request_id).strip())
+        return format_success(
+            operation="get_query_install_status",
+            summary=f"Install status of request '{request_id}'",
+            data={"request_id": request_id, "status": result},
+            suggestions=["Check each query's own state: the overall state can be SUCCESS while some failed"],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="get_query_install_status",
+            error=e,
+            context={"request_id": request_id, "graph_name": graph_name or "default"},
+        )
+
+
+async def get_query_statistics(
+    seconds: int = 10,
+    segments: Optional[int] = None,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Recent per-endpoint query performance."""
+    try:
+        # Kept under 60, the stricter of the limits the documented versions give.
+        seconds = positive_int(seconds, "seconds")
+        if seconds > 59:
+            raise ValueError(f"Invalid seconds '{seconds}': must be between 1 and 59.")
+        kwargs = {"seconds": seconds}
+        if segments is not None:
+            segments = positive_int(segments, "segments")
+            if segments > 100:
+                raise ValueError(f"Invalid segments '{segments}': must be between 1 and 100.")
+            kwargs["segments"] = segments
+
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        result = await conn.getStatistics(**kwargs)
+        endpoints = len(result) if isinstance(result, dict) else 0
+        return format_success(
+            operation="get_query_statistics",
+            summary=(
+                f"Statistics for {endpoints} endpoint(s) over the last {seconds} seconds" if endpoints
+                else f"No queries ran in the last {seconds} seconds"
+            ),
+            data={"seconds": seconds, "statistics": result},
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation="get_query_statistics",
+            error=e,
+            context={"graph_name": graph_name or "default"},
+        )
+
+
+async def _find_paths(operation, sources, targets, max_length, vertex_filters, edge_filters,
+                      profile, graph_name, **extra) -> List[TextContent]:
+    try:
+        src = _vertex_pairs(sources, "sources")
+        tgt = _vertex_pairs(targets, "targets")
+        if max_length is not None:
+            max_length = positive_int(max_length, "max_length")
+        vfilters = _path_filters(vertex_filters)
+        efilters = _path_filters(edge_filters)
+
+        conn = get_connection(profile=profile, graph_name=graph_name)
+        if operation == "find_shortest_path":
+            result = await conn.shortestPath(
+                src, tgt, maxLength=max_length, vertexFilters=vfilters,
+                edgeFilters=efilters, allShortestPaths=extra.get("all_shortest_paths", False))
+        else:
+            result = await conn.allPaths(
+                src, tgt, maxLength=max_length, vertexFilters=vfilters, edgeFilters=efilters)
+
+        counts = _path_summary(result)
+        found = counts["vertex_count"] > 0
+        return format_success(
+            operation=operation,
+            summary=(
+                f"Found path(s) through {counts['vertex_count']} vertices and {counts['edge_count']} edges"
+                if found else "No path found within the given length"
+            ),
+            data={"result": result, **counts},
+            suggestions=[s for s in [
+                None if found else "Try a larger max_length, or check the vertex IDs with get_node",
+            ] if s is not None],
+            metadata={"graph_name": conn.graphname},
+        )
+    except Exception as e:
+        return format_error(
+            operation=operation,
+            error=e,
+            context={"max_length": max_length, "graph_name": graph_name or "default"},
+        )
+
+
+async def find_shortest_path(
+    sources: List[Dict[str, Any]],
+    targets: List[Dict[str, Any]],
+    max_length: Optional[int] = None,
+    all_shortest_paths: bool = False,
+    vertex_filters: Optional[List[Dict[str, str]]] = None,
+    edge_filters: Optional[List[Dict[str, str]]] = None,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """Shortest path(s) between vertex sets."""
+    return await _find_paths(
+        "find_shortest_path", sources, targets, max_length, vertex_filters, edge_filters,
+        profile, graph_name, all_shortest_paths=all_shortest_paths)
+
+
+async def find_all_paths(
+    sources: List[Dict[str, Any]],
+    targets: List[Dict[str, Any]],
+    max_length: int,
+    vertex_filters: Optional[List[Dict[str, str]]] = None,
+    edge_filters: Optional[List[Dict[str, str]]] = None,
+    profile: Optional[str] = None,
+    graph_name: Optional[str] = None,
+) -> List[TextContent]:
+    """All paths up to a length between vertex sets."""
+    if max_length is None:
+        return format_error(
+            operation="find_all_paths",
+            error=ValueError("max_length is required"),
+            context={"graph_name": graph_name or "default"},
+        )
+    return await _find_paths(
+        "find_all_paths", sources, targets, max_length, vertex_filters, edge_filters,
+        profile, graph_name)

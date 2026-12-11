@@ -114,6 +114,16 @@ from .tools import (
     get_query_description,
     is_query_installed,
     get_neighbors,
+    get_running_queries,
+    abort_query,
+    run_installed_query_async,
+    get_query_status,
+    get_query_result,
+    install_queries,
+    get_query_install_status,
+    get_query_statistics,
+    find_shortest_path,
+    find_all_paths,
     # Loading job tools
     create_loading_job,
     run_loading_job_with_file,
@@ -125,6 +135,7 @@ from .tools import (
     get_vertex_count,
     get_edge_count,
     get_node_degree,
+    get_server_info,
     # GSQL tools
     gsql,
     generate_gsql,
@@ -474,6 +485,26 @@ class MCPServer:
                         return await is_query_installed(**arguments)
                     case TigerGraphToolName.GET_NEIGHBORS:
                         return await get_neighbors(**arguments)
+                    case TigerGraphToolName.GET_RUNNING_QUERIES:
+                        return await get_running_queries(**arguments)
+                    case TigerGraphToolName.ABORT_QUERY:
+                        return await abort_query(**arguments)
+                    case TigerGraphToolName.RUN_INSTALLED_QUERY_ASYNC:
+                        return await run_installed_query_async(**arguments)
+                    case TigerGraphToolName.GET_QUERY_STATUS:
+                        return await get_query_status(**arguments)
+                    case TigerGraphToolName.GET_QUERY_RESULT:
+                        return await get_query_result(**arguments)
+                    case TigerGraphToolName.INSTALL_QUERIES:
+                        return await install_queries(**arguments)
+                    case TigerGraphToolName.GET_QUERY_INSTALL_STATUS:
+                        return await get_query_install_status(**arguments)
+                    case TigerGraphToolName.GET_QUERY_STATISTICS:
+                        return await get_query_statistics(**arguments)
+                    case TigerGraphToolName.FIND_SHORTEST_PATH:
+                        return await find_shortest_path(**arguments)
+                    case TigerGraphToolName.FIND_ALL_PATHS:
+                        return await find_all_paths(**arguments)
                     # Loading job operations
                     case TigerGraphToolName.CREATE_LOADING_JOB:
                         return await create_loading_job(**arguments)
@@ -494,6 +525,8 @@ class MCPServer:
                         return await get_edge_count(**arguments)
                     case TigerGraphToolName.GET_NODE_DEGREE:
                         return await get_node_degree(**arguments)
+                    case TigerGraphToolName.GET_SERVER_INFO:
+                        return await get_server_info(**arguments)
                     # GSQL operations
                     case TigerGraphToolName.GSQL:
                         return await gsql(**arguments)

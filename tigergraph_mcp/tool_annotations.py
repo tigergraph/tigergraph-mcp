@@ -50,6 +50,13 @@ READ_ONLY = frozenset({
     "tigergraph__get_query_description",
     "tigergraph__get_query_metadata",
     "tigergraph__is_query_installed",
+    "tigergraph__find_all_paths",
+    "tigergraph__find_shortest_path",
+    "tigergraph__get_query_install_status",
+    "tigergraph__get_query_result",
+    "tigergraph__get_query_statistics",
+    "tigergraph__get_query_status",
+    "tigergraph__get_running_queries",
     "tigergraph__show_query",
     # schema
     "tigergraph__get_global_schema",
@@ -60,6 +67,7 @@ READ_ONLY = frozenset({
     # utility
     "tigergraph__get_edge_count",
     "tigergraph__get_node_degree",
+    "tigergraph__get_server_info",
     "tigergraph__get_vertex_count",
     "tigergraph__list_connections",
     "tigergraph__show_connection",
@@ -89,6 +97,8 @@ DESTRUCTIVE = frozenset({
     "tigergraph__gsql",               # arbitrary GSQL, including DDL
     "tigergraph__run_query",          # arbitrary query text
     "tigergraph__run_installed_query",
+    "tigergraph__run_installed_query_async",
+    "tigergraph__abort_query",        # stops queries, which may be other users'
 })
 
 # Running twice leaves the same state as running once.
@@ -112,6 +122,8 @@ IDEMPOTENT = frozenset({
     "tigergraph__delete_nodes",
     "tigergraph__delete_edge",
     "tigergraph__delete_edges",
+    "tigergraph__abort_query",
+    "tigergraph__install_queries",
 }) | READ_ONLY
 
 # Reaches something beyond the configured TigerGraph instance.
@@ -126,6 +138,7 @@ TITLES: Dict[str, str] = {
     "tigergraph__gsql": "Run GSQL command",
     "tigergraph__run_query": "Run interpreted query",
     "tigergraph__run_installed_query": "Run installed query",
+    "tigergraph__run_installed_query_async": "Start installed query in background",
     "tigergraph__generate_gsql": "Generate GSQL (LLM)",
     "tigergraph__generate_cypher": "Generate Cypher (LLM)",
 }
