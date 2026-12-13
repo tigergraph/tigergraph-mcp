@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **`add_edges` preserves ID `0`, rejects mixed vertex types and missing IDs, and formats the edge type in suggestions** — vertex ID `0` was previously treated as missing and sent as `None`, mixed source or target vertex types in a single batch were silently written under the first edge's types, missing IDs were passed through without error, and the follow-up suggestion printed a literal `{edge_type}` placeholder.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added

@@ -82,6 +82,102 @@ class TestAddEdges(MCPToolTestBase):
         result = await add_edges(edge_type="FOLLOWS", edges=edges)
         self.assert_error(result)
 
+    @patch(PATCH_TARGET)
+    async def test_zero_ids_preserved(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.upsertEdges.return_value = None
+
+        edges = [
+            {"source_type": "Person", "source_id": 0, "target_type": "Person", "target_id": 1},
+            {"source_type": "Person", "source_vertex_id": 2, "target_type": "Person", "target_vertex_id": 0},
+        ]
+        result = await add_edges(edge_type="FOLLOWS", edges=edges)
+        resp = self.assert_success(result)
+        self.assertEqual(resp["data"]["edge_count"], 2)
+        self.mock_conn.upsertEdges.assert_called_once_with(
+            "Person",
+            "FOLLOWS",
+            "Person",
+            [(0, 1, {}), (2, 0, {})],
+        )
+
+    @patch(PATCH_TARGET)
+    async def test_mixed_types_raises(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        cases = [
+            [
+                {"source_type": "Person", "source_id": "u1", "target_type": "Person", "target_id": "u2"},
+                {"source_type": "Doc", "source_id": "d9", "target_type": "Doc", "target_id": "d8"},
+            ],
+            [
+                {"source_type": "Person", "source_id": "u1", "target_type": "Person", "target_id": "u2"},
+                {"source_type": "Person", "source_id": "u2", "target_type": "Doc", "target_id": "d8"},
+            ],
+            [
+                {"source_type": "Person", "source_id": "u1", "target_type": "Person", "target_id": "u2"},
+                {"source_vertex_type": "Doc", "source_id": "d9", "target_vertex_type": "Person", "target_id": "u2"},
+            ],
+        ]
+        for edges in cases:
+            self.mock_conn.upsertEdges.reset_mock()
+            result = await add_edges(edge_type="FOLLOWS", edges=edges)
+            self.assert_error(result)
+            self.mock_conn.upsertEdges.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_missing_id_raises(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        cases = [
+            [{"source_type": "Person", "target_type": "Person", "target_id": "u2"}],
+            [{"source_type": "Person", "source_id": "u1", "target_type": "Person"}],
+        ]
+        for edges in cases:
+            self.mock_conn.upsertEdges.reset_mock()
+            result = await add_edges(edge_type="FOLLOWS", edges=edges)
+            self.assert_error(result)
+            self.mock_conn.upsertEdges.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_suggestion_formats_edge_type(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.upsertEdges.return_value = None
+
+        edges = [
+            {"source_type": "Person", "source_id": "u1", "target_type": "Person", "target_id": "u2"},
+        ]
+        result = await add_edges(edge_type="FOLLOWS", edges=edges)
+        resp = self.assert_success(result)
+        suggestions = resp.get("suggestions", [])
+        self.assertTrue(
+            any("get_edge_count(edge_type='FOLLOWS')" in s for s in suggestions),
+            f"Expected formatted edge_type in suggestions, got: {suggestions}",
+        )
+        self.assertFalse(
+            any("{edge_type}" in s for s in suggestions),
+            f"Found unformatted placeholder in suggestions: {suggestions}",
+        )
+
+    @patch(PATCH_TARGET)
+    async def test_subsequent_edges_inherit_types_when_omitted(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.upsertEdges.return_value = None
+
+        edges = [
+            {"source_type": "Person", "source_id": "u1", "target_type": "Person", "target_id": "u2"},
+            {"source_id": "u2", "target_id": "u3"},
+        ]
+        result = await add_edges(edge_type="FOLLOWS", edges=edges)
+        resp = self.assert_success(result)
+        self.assertEqual(resp["data"]["edge_count"], 2)
+        self.mock_conn.upsertEdges.assert_called_once_with(
+            "Person",
+            "FOLLOWS",
+            "Person",
+            [("u1", "u2", {}), ("u2", "u3", {})],
+        )
+
 
 class TestGetEdge(MCPToolTestBase):
 
