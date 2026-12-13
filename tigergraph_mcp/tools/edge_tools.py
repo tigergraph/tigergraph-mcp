@@ -393,16 +393,47 @@ async def add_edges(
 
         # Get source and target types from first edge
         first_edge = edges[0]
-        source_type = first_edge.get("source_type") or first_edge.get("source_vertex_type")
-        target_type = first_edge.get("target_type") or first_edge.get("target_vertex_type")
+        source_type = first_edge.get("source_type")
+        if source_type is None:
+            source_type = first_edge.get("source_vertex_type")
+        target_type = first_edge.get("target_type")
+        if target_type is None:
+            target_type = first_edge.get("target_vertex_type")
 
         if not source_type or not target_type:
             raise ValueError("source_type and target_type must be specified in edges")
 
         edge_data = []
-        for e in edges:
-            source_id = e.get("source_id") or e.get("source_vertex_id")
-            target_id = e.get("target_id") or e.get("target_vertex_id")
+        for idx, e in enumerate(edges):
+            e_source_type = e.get("source_type")
+            if e_source_type is None:
+                e_source_type = e.get("source_vertex_type")
+            e_target_type = e.get("target_type")
+            if e_target_type is None:
+                e_target_type = e.get("target_vertex_type")
+
+            if (e_source_type is not None and e_source_type != source_type) or (
+                e_target_type is not None and e_target_type != target_type
+            ):
+                raise ValueError(
+                    f"All edges in one add_edges call must have the same source and target vertex types "
+                    f"(expected {source_type} -> {target_type}, got "
+                    f"{e_source_type if e_source_type is not None else source_type} -> "
+                    f"{e_target_type if e_target_type is not None else target_type} at index {idx})"
+                )
+
+            source_id = e.get("source_id")
+            if source_id is None:
+                source_id = e.get("source_vertex_id")
+            target_id = e.get("target_id")
+            if target_id is None:
+                target_id = e.get("target_vertex_id")
+
+            if source_id is None or target_id is None:
+                raise ValueError(
+                    f"Edge at index {idx} is missing required source_id or target_id"
+                )
+
             attrs = {k: v for k, v in e.items() if k not in ["source_type", "source_id", "source_vertex_type", "source_vertex_id", "target_type", "target_id", "target_vertex_type", "target_vertex_id"]}
             edge_data.append((source_id, target_id, attrs))
 
@@ -415,7 +446,7 @@ async def add_edges(
             suggestions=[
                 f"Verify with: get_edges(edge_type='{edge_type}', limit=10)",
                 f"Check source vertex: get_node_edges(vertex_type='{source_type}', vertex_id='<vertex_id>')",
-                "Tip: View edge statistics with: get_edge_count(edge_type='{edge_type}')"
+                f"Tip: View edge statistics with: get_edge_count(edge_type='{edge_type}')"
             ],
             metadata={"graph_name": conn.graphname}
         )
