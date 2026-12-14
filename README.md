@@ -87,8 +87,7 @@ To enable the `tigergraph__generate_gsql` and `tigergraph__generate_cypher` tool
 pip install "tigergraph-mcp[llm]" langchain-openai
 ```
 
-The tools call LangChain's `init_chat_model`, which loads the provider's package at call time. The default is OpenAI's `gpt-4o`, so `langchain-openai` and an `OPENAI_API_KEY` are needed out of the box. To use a different model or provider, set `LLM_MODEL` and `LLM_PROVIDER` (either `LLM_MODEL=anthropic:claude-3-5-sonnet` with the provider as a `provider:model` prefix, or `LLM_MODEL=claude-3-5-sonnet` together with `LLM_PROVIDER=anthropic`) and install that provider's package the same way, e.g. `langchain-anthropic`.
-
+The tools call LangChain's `init_chat_model`, which loads the provider's package at call time. The default is OpenAI's `gpt-4o`, so `langchain-openai` and an `OPENAI_API_KEY` are needed out of the box. To use a different model or provider, set `LLM_MODEL` and `LLM_PROVIDER` (either `LLM_MODEL=anthropic:claude-sonnet-5-5` with the provider as a `provider:model` prefix, or `LLM_MODEL=claude-sonnet-5-5` together with `LLM_PROVIDER=anthropic`) and install that provider's package the same way, e.g. `langchain-anthropic`.
 
 ## Getting Started
 
