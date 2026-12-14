@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
+- **Setup docs give install commands that work** — the LangGraph setup now installs `langchain`, the CrewAI setup installs `"crewai-tools[mcp]"` (needed for `MCPServerAdapter`), and the multi-user backend example installs `langgraph`, `langchain-mcp-adapters` and `langchain-openai`, which its imports require. The README's `[llm]` section explains the provider package and API key the default `gpt-4o` model needs, and the Tool Discovery example passes `task_description`, the parameter `tigergraph__discover_tools` actually takes.
 
 ## [1.0.4] - 2026-09-28
 
