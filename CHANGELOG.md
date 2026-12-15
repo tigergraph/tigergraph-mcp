@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Authentication guide** — [`docs/authentication.md`](docs/authentication.md) explains the four ways to sign in (username and password, GSQL secret, API token, JWT), how to get each, the order they take precedence in, and which to use for a local install, TigerGraph Savanna, or a shared HTTP server.
 - **Install in Codex and GitHub Copilot CLI** — the plugin now also has an [Agent Plugins](https://agent-plugins.org) manifest (`plugin.json` and `mcp.json` at the plugin root), which these agents load. They read the connection details from a `.env` file rather than prompting for them.
 
 ### Changed
