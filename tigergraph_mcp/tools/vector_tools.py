@@ -617,6 +617,9 @@ async def upsert_vectors(
     from ..response_formatter import format_success, format_error
 
     try:
+        if not vectors:
+            raise ValueError("Vectors list cannot be empty")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
 
         success_count = 0
