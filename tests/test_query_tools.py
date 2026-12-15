@@ -169,6 +169,31 @@ class TestInstallQuery(MCPToolTestBase):
         resp = self.assert_success(result)
         self.assertEqual(resp["data"]["query_name"], "getFriends")
 
+    @patch(PATCH_TARGET)
+    async def test_query_name_in_any_case_or_spacing(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created query q1"
+
+        for text in (
+            "create query q1() for graph G { PRINT 1; }",
+            "CREATE  QUERY q1() FOR GRAPH G { PRINT 1; }",
+            "CREATE QUERY\nq1() FOR GRAPH G { PRINT 1; }",
+            "CREATE OR REPLACE QUERY q1() FOR GRAPH G { PRINT 1; }",
+            "create or replace distributed query q1() for graph G { PRINT 1; }",
+        ):
+            with self.subTest(text=text):
+                resp = self.assert_success(await install_query(query_text=text))
+                self.assertEqual(resp["data"]["query_name"], "q1")
+
+    @patch(PATCH_TARGET)
+    async def test_unparseable_name_does_not_fail_a_created_query(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "OK"
+
+        resp = self.assert_success(await install_query(query_text="INSTALL QUERY ALL"))
+        self.assertIsNone(resp["data"]["query_name"])
+        self.mock_conn.gsql.assert_awaited_once()
+
 
 class TestDropQuery(MCPToolTestBase):
 
