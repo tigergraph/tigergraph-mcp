@@ -18,7 +18,7 @@ from mcp.types import Tool, TextContent
 
 from ..tool_names import TigerGraphToolName
 from ..tool_metadata import TOOL_METADATA, ToolCategory, search_tools_by_keywords, get_tools_by_category
-from ..response_formatter import format_success, format_list_response
+from ..response_formatter import format_success, format_error, format_list_response
 
 
 class ToolDiscoveryInput(BaseModel):
@@ -460,8 +460,16 @@ async def discover_tools(
     task_lower = task_description.lower()
     keywords = task_lower.split()
     
+    # Only tools this server will actually run: recommending one it refuses
+    # sends the agent down a dead end.
+    from .. import tool_filter
+
+    served = tool_filter.served_names()
+
     # Search for matching tools
-    matching_tools = search_tools_by_keywords(keywords)
+    matching_tools = [
+        tool for tool in search_tools_by_keywords(keywords) if tool in served
+    ]
     
     # Filter by category if specified
     if category:
@@ -488,7 +496,8 @@ async def discover_tools(
     if not unique_tools:
         return format_success(
             operation="discover_tools",
-            summary=f"Error: No specific tools found for '{task_description}'",
+            summary=f"No specific tools found for '{task_description}'",
+            data={"task": task_description, "recommended_tools": []},
             suggestions=[
                 "Try rephrasing your task with different keywords",
                 "Use 'tigergraph__get_workflow' to see common workflow patterns",
@@ -508,7 +517,7 @@ async def discover_tools(
             "complexity": metadata.complexity,
             "use_cases": metadata.use_cases[:3],  # Limit to top 3 use cases
             "prerequisites": metadata.prerequisites,
-            "related_tools": metadata.related_tools[:3],
+            "related_tools": [t for t in metadata.related_tools if t in served][:3],
             "examples": metadata.examples[:1] if metadata.examples else []
         })
     
@@ -541,10 +550,10 @@ async def get_workflow(workflow_type: str) -> List[TextContent]:
     
     if workflow_type not in WORKFLOWS:
         available = list(WORKFLOWS.keys())
-        return format_success(
+        return format_error(
             operation="get_workflow",
-            summary=f"Error: Unknown workflow type '{workflow_type}'",
-            data={"available_workflows": available},
+            error=ValueError(f"Unknown workflow type '{workflow_type}'"),
+            context={"workflow_type": workflow_type, "available_workflows": available},
             suggestions=[
                 f"Try one of these workflows: {', '.join(available)}",
                 "Use 'discover_tools' to find tools for specific tasks"
@@ -552,6 +561,18 @@ async def get_workflow(workflow_type: str) -> List[TextContent]:
         )
     
     workflow = WORKFLOWS[workflow_type]
+
+    # Keep every step so the numbering holds, but say which ones this server
+    # will not run, so the agent does not plan around them.
+    from .. import tool_filter
+
+    served = tool_filter.served_names()
+    steps = [
+        step if step.get("tool") in served or "tool" not in step
+        else {**step, "available": False}
+        for step in workflow["steps"]
+    ]
+    unavailable = [s["tool"] for s in steps if s.get("available") is False]
     
     return format_success(
         operation="get_workflow",
@@ -560,10 +581,13 @@ async def get_workflow(workflow_type: str) -> List[TextContent]:
             "workflow_type": workflow_type,
             "name": workflow['name'],
             "description": workflow['description'],
-            "steps": workflow['steps'],
-            "total_steps": len(workflow['steps'])
+            "steps": steps,
+            "total_steps": len(steps),
+            **({"unavailable_tools": unavailable} if unavailable else {}),
         },
-        suggestions=[
+        suggestions=([
+            f"This server does not serve: {', '.join(unavailable)}. Steps using them are marked available=false"
+        ] if unavailable else []) + [
             "Execute each step in order",
             "Adapt parameters to your specific use case",
             "Verify each step completed successfully before proceeding",
@@ -581,9 +605,10 @@ async def get_tool_info(tool_name: str) -> List[TextContent]:
     from .. import tool_filter
 
     if tool_name not in TOOL_METADATA or not tool_filter.is_served(tool_name):
-        return format_success(
+        return format_error(
             operation="get_tool_info",
-            summary=f"Error: Tool '{tool_name}' not found",
+            error=ValueError(f"Tool '{tool_name}' not found"),
+            context={"tool_name": tool_name},
             suggestions=[
                 "Check the tool name spelling",
                 "Use 'discover_tools' to find available tools",
@@ -592,6 +617,9 @@ async def get_tool_info(tool_name: str) -> List[TextContent]:
         )
     
     metadata = TOOL_METADATA[tool_name]
+    served = tool_filter.served_names()
+    related = [t for t in metadata.related_tools if t in served]
+    next_steps = [t for t in metadata.common_next_steps if t in served]
     
     return format_success(
         operation="get_tool_info",
@@ -602,14 +630,14 @@ async def get_tool_info(tool_name: str) -> List[TextContent]:
             "complexity": metadata.complexity,
             "use_cases": metadata.use_cases,
             "prerequisites": metadata.prerequisites,
-            "related_tools": metadata.related_tools,
-            "common_next_steps": metadata.common_next_steps,
+            "related_tools": related,
+            "common_next_steps": next_steps,
             "examples": metadata.examples,
             "keywords": metadata.keywords
         },
         suggestions=[
             f"Try the tool with the provided examples",
             f"Check prerequisites: {', '.join(metadata.prerequisites) if metadata.prerequisites else 'None'}",
-            f"Explore related tools: {', '.join(metadata.related_tools[:3]) if metadata.related_tools else 'None'}"
+            f"Explore related tools: {', '.join(related[:3]) if related else 'None'}"
         ]
     )

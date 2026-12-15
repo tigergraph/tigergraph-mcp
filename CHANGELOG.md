@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **Discovery tools report errors as errors, and respect `--allowed-tools`** — `get_workflow` and `get_tool_info` returned `success: true` for an unknown workflow or tool; they now return an error. `discover_tools` and `get_tool_info` no longer recommend tools the server has turned off (in matches, `related_tools` and `common_next_steps`), and `get_workflow` marks steps that use such tools with `available: false`. A search with no matches stays a success with an empty list, without the "Error:" wording.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added
