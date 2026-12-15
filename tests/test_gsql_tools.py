@@ -2,10 +2,16 @@
 
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from tests.mcp import MCPToolTestBase
-from tigergraph_mcp.tools.gsql_tools import get_llm_config, gsql
+from tigergraph_mcp.tools.gsql_tools import (
+    CYPHER_GENERATION_PROMPT,
+    GSQL_GENERATION_PROMPT,
+    generate_gsql,
+    get_llm_config,
+    gsql,
+)
 
 PATCH_TARGET = "tigergraph_mcp.tools.gsql_tools.get_connection"
 
@@ -115,3 +121,45 @@ class TestGetLlmConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGenerationPrompts(unittest.TestCase):
+    """The prompts go through str.format(), so literal braces must be escaped."""
+
+    def test_gsql_prompt_formats(self):
+        text = GSQL_GENERATION_PROMPT.format(schema_section="SCHEMA")
+        self.assertIn("SCHEMA", text)
+        # The example GSQL has to come out with single braces, as the LLM should see it.
+        self.assertIn("seed = {@@seeds};", text)
+        self.assertNotIn("{{", text)
+
+    def test_cypher_prompt_formats(self):
+        text = CYPHER_GENERATION_PROMPT.format(schema_section="SCHEMA")
+        self.assertIn("SCHEMA", text)
+
+
+class TestGenerateGsql(MCPToolTestBase):
+
+    @patch.dict(os.environ, {"LLM_MODEL": "openai:gpt-4o"})
+    @patch(PATCH_TARGET)
+    async def test_success_with_mocked_llm(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getSchema.return_value = {"VertexTypes": [{"Name": "Person"}]}
+
+        llm = MagicMock()
+        llm.invoke.return_value = MagicMock(content="```gsql\nPRINT 1;\n```")
+
+        with patch("langchain.chat_models.init_chat_model", return_value=llm):
+            result = await generate_gsql(
+                query_description="count people", graph_name="MyGraph"
+            )
+
+        text = result[0].text
+        self.assertTrue(text.startswith("Success:"), text)
+        self.assertIn("PRINT 1;", text)
+
+        # The system prompt that reached the model must carry the schema and
+        # the un-escaped example.
+        system_prompt = llm.invoke.call_args[0][0][0].content
+        self.assertIn("Person", system_prompt)
+        self.assertIn("seed = {@@seeds};", system_prompt)

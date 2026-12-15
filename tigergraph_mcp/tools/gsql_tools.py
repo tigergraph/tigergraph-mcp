@@ -182,7 +182,7 @@ PRINT @@catCount;
 SetAccum<STRING> @@results;
 SetAccum<VERTEX> @@seeds;
 @@seeds += to_vertex("some_id", "SourceType");
-seed = {@@seeds};
+seed = {{@@seeds}};
 Result = SELECT t FROM seed:s -(EdgeType:e)- TargetType:t
 ACCUM @@results += t.id;
 PRINT @@results;
@@ -212,7 +212,7 @@ PRINT @@matched;
 SetAccum<STRING> @@results;
 SetAccum<VERTEX> @@seeds;
 @@seeds += to_vertex("start_id", "Type1");
-seed = {@@seeds};
+seed = {{@@seeds}};
 Result = SELECT v3 FROM seed:v1 -(Edge1)- Type2:v2 -(Edge2)- Type3:v3
 ACCUM @@results += v3.id
 LIMIT 50;
