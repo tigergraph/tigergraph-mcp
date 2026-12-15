@@ -17,7 +17,7 @@ These tools use the non-deprecated loading job APIs:
 """
 
 import json
-from typing import List, Optional, Dict, Any, Union
+from typing import List, Optional, Dict, Any, Tuple, Union
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
 
@@ -36,7 +36,7 @@ class NodeMapping(BaseModel):
     vertex_type: str = Field(..., description="Target vertex type name.")
     attribute_mappings: Dict[str, Union[str, int]] = Field(
         ..., 
-        description="Map of attribute name to column index (int) or header name (string). Must include the primary key. Example: {'id': 0, 'name': 1} or {'id': 'user_id', 'name': 'user_name'}"
+        description="Map of attribute name to column index (int) or header name (string). Must include the primary key. Values are placed by attribute name, so the order doesn't matter; attributes left out are not loaded. Example: {'id': 0, 'name': 1} or {'id': 'user_id', 'name': 'user_name'}"
     )
 
 
@@ -211,6 +211,79 @@ def _format_column(column: Union[str, int]) -> str:
     return f'$"{column}"'
 
 
+def _declared_attributes(
+    schema: Optional[Dict[str, Any]], kind: str, type_name: str
+) -> Optional[Tuple[List[str], List[str]]]:
+    """Return how a VALUES list for ``type_name`` must be laid out.
+
+    GSQL assigns VALUES by position, in the order the type declares its
+    attributes: for a vertex the primary ID and then the attributes, for an
+    edge the attributes after the source and target. Returns ``(order,
+    required)``, where ``required`` are the attributes a load can't skip (a
+    vertex's key, an edge's discriminators), or None when the schema doesn't
+    describe the type in a layout known here, so the caller keeps the
+    mapping's own order.
+    """
+    if not isinstance(schema, dict):
+        return None
+    types = schema.get("VertexTypes" if kind == "vertex" else "EdgeTypes") or []
+    entry = next((t for t in types if t.get("Name") == type_name), None)
+    if entry is None:
+        return None
+
+    attributes = entry.get("Attributes") or []
+    names = [a.get("AttributeName") for a in attributes]
+    if kind == "edge":
+        return names, [a.get("AttributeName") for a in attributes if a.get("IsDiscriminator")]
+
+    primary = entry.get("PrimaryId") or {}
+    primary_name = primary.get("AttributeName")
+    if not primary_name:
+        return None
+    if primary_name in names:
+        # PRIMARY KEY syntax: the key is one of the attributes, in the place
+        # it was declared, so the attribute list is already the VALUES order.
+        return names, [primary_name]
+    if primary.get("IsPrimaryKey") or any(a.get("IsPartOfCompositeKey") for a in attributes):
+        # A keyed layout not recognised here: don't guess at the order.
+        return None
+    # PRIMARY_ID syntax: the ID is kept apart from the attributes and comes first.
+    return [primary_name] + names, [primary_name]
+
+
+def _values_in_declared_order(
+    what: str,
+    attr_mappings: Dict[str, Union[str, int]],
+    declared: Optional[Tuple[List[str], List[str]]],
+) -> List[str]:
+    """Column references for a VALUES list, placed by attribute name.
+
+    An attribute the mapping leaves out becomes ``_``, which GSQL reads as
+    "don't load this attribute". Without a declared layout the mapping's own
+    order is used, as before.
+    """
+    if declared is None:
+        return [_format_column(col) for col in attr_mappings.values()]
+
+    order, required = declared
+    unknown = [name for name in attr_mappings if name not in order]
+    if unknown:
+        raise ValueError(
+            f"{what} has no attribute {', '.join(repr(n) for n in unknown)}; "
+            f"its attributes are: {', '.join(order) or '(none)'}."
+        )
+    missing = [name for name in required if name not in attr_mappings]
+    if missing:
+        raise ValueError(
+            f"{what} mapping must include {', '.join(repr(n) for n in missing)}: "
+            "a loading job can't skip a vertex's primary key or an edge's discriminator."
+        )
+    return [
+        _format_column(attr_mappings[name]) if name in attr_mappings else "_"
+        for name in order
+    ]
+
+
 def _validate_file_configs(files: List[Dict[str, Any]]) -> List[str]:
     """Check file entries for combinations the GSQL generator cannot express."""
     errors: List[str] = []
@@ -259,8 +332,14 @@ def _generate_loading_job_gsql(
     graph_name: str,
     job_name: str,
     files: List[Dict[str, Any]],
+    schema: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Generate GSQL script for creating a loading job."""
+    """Generate GSQL script for creating a loading job.
+
+    With ``schema`` (as returned by ``getSchema``), each VALUES list is built
+    from the attribute names in ``attribute_mappings``. Without it, values
+    follow the order the mapping lists them in.
+    """
 
     # Build DEFINE FILENAME statements
     define_files = []
@@ -307,10 +386,11 @@ def _generate_loading_job_gsql(
             vertex_type = node_mapping["vertex_type"]
             attr_mappings = node_mapping["attribute_mappings"]
 
-            # Format attribute values
-            attr_values = ", ".join(
-                _format_column(col) for col in attr_mappings.values()
-            )
+            attr_values = ", ".join(_values_in_declared_order(
+                f"Vertex '{vertex_type}'",
+                attr_mappings,
+                _declared_attributes(schema, "vertex", vertex_type),
+            ))
             mapping_statements.append(
                 f"TO VERTEX {vertex_type} VALUES({attr_values})"
             )
@@ -320,16 +400,14 @@ def _generate_loading_job_gsql(
             edge_type = edge_mapping["edge_type"]
             source_col = _format_column(edge_mapping["source_column"])
             target_col = _format_column(edge_mapping["target_column"])
-            attr_mappings = edge_mapping.get("attribute_mappings", {})
+            attr_mappings = edge_mapping.get("attribute_mappings") or {}
 
-            # Format attribute values
-            if attr_mappings:
-                attr_values = ", ".join(
-                    _format_column(col) for col in attr_mappings.values()
-                )
-                all_values = f"{source_col}, {target_col}, {attr_values}"
-            else:
-                all_values = f"{source_col}, {target_col}"
+            attr_values = _values_in_declared_order(
+                f"Edge '{edge_type}'",
+                attr_mappings,
+                _declared_attributes(schema, "edge", edge_type),
+            )
+            all_values = ", ".join([source_col, target_col] + attr_values)
 
             mapping_statements.append(
                 f"TO EDGE {edge_type} VALUES({all_values})"
@@ -385,11 +463,22 @@ async def create_loading_job(
     try:
         conn = get_connection(profile=profile, graph_name=graph_name)
 
+        # VALUES are positional, so the attribute names in each mapping are
+        # placed using the current schema (force: it may have just changed).
+        try:
+            schema = await conn.getSchema(udts=False, force=True)
+        except Exception as e:
+            raise RuntimeError(
+                f"Could not read the schema of graph '{conn.graphname}', which is "
+                f"needed to place the mapped columns: {e}"
+            ) from e
+
         # Generate the GSQL script
         gsql_script = _generate_loading_job_gsql(
             graph_name=conn.graphname,
             job_name=job_name,
-            files=files
+            files=files,
+            schema=schema,
         )
 
         # Add RUN and DROP commands if requested
