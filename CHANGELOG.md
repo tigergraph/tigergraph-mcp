@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **`install_query` no longer reports a failure after creating a query** — a lower-case `create query ...` made the query-name lookup raise `list index out of range` after the query had already been created. The name is now found regardless of case and spacing, including `CREATE OR REPLACE` and `DISTRIBUTED`, and a name that cannot be parsed no longer affects the result.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added
