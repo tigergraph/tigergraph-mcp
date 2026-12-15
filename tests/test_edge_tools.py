@@ -3,6 +3,8 @@
 import unittest
 from unittest.mock import patch
 
+from pyTigerGraph.common.exception import TigerGraphException
+
 from tests.mcp import MCPToolTestBase
 from tigergraph_mcp.tools.edge_tools import (
     add_edge,
@@ -210,22 +212,52 @@ class TestHasEdge(MCPToolTestBase):
             target_vertex_id="nope",
         )
         resp = self.assert_success(result)
-        self.assertFalse(resp["data"]["exists"])
+        self.assertIs(resp["data"]["exists"], False)
+        self.assertNotIn("Error", resp["summary"])
 
     @patch(PATCH_TARGET)
     async def test_source_missing_returns_false(self, mock_gc):
+        # TigerGraph answers a lookup from a missing vertex with error 601.
         mock_gc.return_value = self.mock_conn
-        self.mock_conn.getEdges.side_effect = Exception("source not found")
 
-        result = await has_edge(
-            source_vertex_type="Person",
-            source_vertex_id="ghost",
-            edge_type="FOLLOWS",
-            target_vertex_type="Person",
-            target_vertex_id="u2",
-        )
-        resp = self.assert_success(result)
-        self.assertFalse(resp["data"]["exists"])
+        for code in ("601", 601):
+            with self.subTest(code=code):
+                self.mock_conn.getEdges.side_effect = TigerGraphException(
+                    "Input parameter 'ghost' is not a valid vertex id for vertex type = Person.",
+                    code,
+                )
+                result = await has_edge(
+                    source_vertex_type="Person",
+                    source_vertex_id="ghost",
+                    edge_type="FOLLOWS",
+                    target_vertex_type="Person",
+                    target_vertex_id="u2",
+                )
+                resp = self.assert_success(result)
+                self.assertIs(resp["data"]["exists"], False)
+                self.assertNotIn("Error", resp["summary"])
+
+    @patch(PATCH_TARGET)
+    async def test_failed_lookup_is_an_error_not_a_no(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for error in (
+            ConnectionError("Connection refused"),
+            TigerGraphException("Edge type 'FOLOWS' does not exist.", "REST-30000"),
+            TigerGraphException("Unexpected response", None),
+            Exception("source not found"),
+        ):
+            with self.subTest(error=str(error)):
+                self.mock_conn.getEdges.side_effect = error
+                result = await has_edge(
+                    source_vertex_type="Person",
+                    source_vertex_id="u1",
+                    edge_type="FOLOWS",
+                    target_vertex_type="Person",
+                    target_vertex_id="u2",
+                )
+                resp = self.assert_error(result)
+                self.assertNotIn("exists", resp.get("data") or {})
 
 
 class TestProfilePropagation(MCPToolTestBase):

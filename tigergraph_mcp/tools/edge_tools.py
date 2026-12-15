@@ -663,9 +663,13 @@ async def has_edge(
                 target_vertex_type,
                 str(target_vertex_id),
             )
-            exists = len(result) > 0 if result else False
-        except Exception:
-            # If getEdges throws (e.g., source vertex doesn't exist), edge doesn't exist
+            exists = bool(result)
+        except TigerGraphException as e:
+            # A missing endpoint vertex comes back as error 601 ("not a valid
+            # vertex id"): the edge can't exist. Any other failure means the
+            # question wasn't answered, so it has to be reported, not read as "no".
+            if str(e.code) != "601":
+                raise
             exists = False
         
         if exists:
@@ -682,7 +686,7 @@ async def has_edge(
         else:
             return format_success(
                 operation="has_edge",
-                summary=f"Error: Edge '{edge_type}' from '{source_vertex_id}' to '{target_vertex_id}' DOES NOT EXIST",
+                summary=f"Edge '{edge_type}' from '{source_vertex_id}' to '{target_vertex_id}' does not exist",
                 data={"exists": False},
                 suggestions=[
                     f"Create edge: add_edge(source_vertex_type='{source_vertex_type}', source_vertex_id='{source_vertex_id}', edge_type='{edge_type}', target_vertex_type='{target_vertex_type}', target_vertex_id='{target_vertex_id}')",

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **`has_edge` reports a failed lookup as an error** — any failure, such as a refused connection, a rejected credential or a misspelled edge type, was answered with `exists: false`, so an agent could not tell "no such edge" from "the database was not reached". Only error 601, a missing vertex, still means the edge does not exist, and that answer no longer starts with "Error:".
+
 ## [1.0.4] - 2026-09-28
 
 ### Added
