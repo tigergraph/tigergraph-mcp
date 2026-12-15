@@ -8,6 +8,7 @@ from tigergraph_mcp.tools.statistics_tools import (
     get_edge_count,
     get_node_degree,
     get_vertex_count,
+    GetNodeDegreeToolInput,
 )
 
 PATCH_TARGET = "tigergraph_mcp.tools.statistics_tools.get_connection"
@@ -147,6 +148,37 @@ class TestGetNodeDegree(MCPToolTestBase):
             result = await get_node_degree(vertex_id="u1", **kwargs)
             self.assert_error(result)
         self.mock_conn.runInterpretedQuery.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_unknown_direction_rejected_before_running(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for direction in ("out", "OUTGOING", ""):
+            with self.subTest(direction=direction):
+                result = await get_node_degree(
+                    vertex_type="Person", vertex_id="u1", direction=direction
+                )
+                resp = self.assert_error(result)
+                self.assertIn("'outgoing', 'incoming', or 'both'", resp["error"])
+        self.mock_conn.runInterpretedQuery.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_none_direction_counts_both(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.runInterpretedQuery.return_value = [
+            {"outgoing": 5, "incoming": 3}
+        ]
+
+        result = await get_node_degree(
+            vertex_type="Person", vertex_id="u1", direction=None
+        )
+        resp = self.assert_success(result)
+        self.assertEqual(resp["data"]["total_degree"], 8)
+
+    def test_schema_lists_directions(self):
+        prop = GetNodeDegreeToolInput.model_json_schema()["properties"]["direction"]
+        self.assertEqual(prop["enum"], ["outgoing", "incoming", "both"])
+        self.assertEqual(prop["default"], "both")
 
 
 class TestProfilePropagation(MCPToolTestBase):
