@@ -12,9 +12,10 @@ Model Context Protocol (MCP) server for TigerGraph — lets AI agents interact w
 
 ## Table of Contents
 
+- [Quickstart](#quickstart)
 - [Requirements](#requirements)
 - [Installation](#installation)
-- [Getting Started](#getting-started)
+- [Chatbot demos](#chatbot-demos)
 - [Usage](#usage)
   - [Running the MCP Server](#running-the-mcp-server)
     - [stdio (single user, one IDE/agent)](#stdio-default--single-user-one-ideagent)
@@ -45,6 +46,89 @@ Model Context Protocol (MCP) server for TigerGraph — lets AI agents interact w
 - [Contributing](#contributing)
 - [Security](#security)
 - [License](#license)
+
+## Quickstart
+
+Five minutes, from nothing to asking a question about your graph. You need Python 3.10 to 3.14 and a TigerGraph 4.1+ instance you can reach (a local install or [TigerGraph Savanna](https://savanna.tgcloud.io/)).
+
+**1. Install the server**
+
+```bash
+pip install tigergraph-mcp
+which tigergraph-mcp    # note this path; some apps cannot see your shell's PATH
+```
+
+**2. Add it to your AI client.** Pick one. All three use the same connection settings: replace the host, username, password and graph name with yours. For an API token, a GSQL secret or a Savanna workspace, see [Configuration](#configuration).
+
+<details open>
+<summary><b>Claude Code</b></summary>
+
+Install the plugin. Claude Code then asks for the host and credentials itself, so there is no config file to write (needs [uv](https://docs.astral.sh/uv/); details in [Use with Claude Code](#use-with-claude-code)).
+
+```bash
+claude plugin marketplace add tigergraph/tigergraph
+claude plugin install tigergraph@tigergraph
+```
+
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
+Open **Settings → Developer → Edit Config**, which opens `claude_desktop_config.json`, and add the server. Then quit and reopen Claude Desktop.
+
+```json
+{
+  "mcpServers": {
+    "tigergraph": {
+      "command": "tigergraph-mcp",
+      "env": {
+        "TG_HOST": "http://localhost",
+        "TG_USERNAME": "tigergraph",
+        "TG_PASSWORD": "tigergraph",
+        "TG_GRAPHNAME": "MyGraph"
+      }
+    }
+  }
+}
+```
+
+If Claude Desktop reports that it cannot start the server, use the full path from `which tigergraph-mcp` as the `command`.
+
+</details>
+
+<details>
+<summary><b>Cursor</b></summary>
+
+Create `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project, then enable the server under **Settings → MCP**.
+
+```json
+{
+  "mcpServers": {
+    "tigergraph": {
+      "command": "tigergraph-mcp",
+      "env": {
+        "TG_HOST": "http://localhost",
+        "TG_USERNAME": "tigergraph",
+        "TG_PASSWORD": "tigergraph",
+        "TG_GRAPHNAME": "MyGraph"
+      }
+    }
+  }
+}
+```
+
+If Cursor cannot start the server, use the full path from `which tigergraph-mcp` as the `command`.
+
+</details>
+
+**3. Ask a question.** Start a new chat and try:
+
+> What graphs are in my TigerGraph database, and how many vertices of each type does `MyGraph` have?
+
+Your assistant should call tools such as `tigergraph__list_graphs` and `tigergraph__get_vertex_count` and answer from the results. If it does not see the tools, check that the server shows as running in your client's MCP settings.
+
+Next: [Configuration](#configuration) for other ways to sign in, [Available Tools](#available-tools) for what the server can do, and [Chatbot demos](#chatbot-demos) for ready-made agents.
 
 ## Requirements
 
@@ -88,9 +172,9 @@ pip install "tigergraph-mcp[llm]"
 ```
 
 
-## Getting Started
+## Chatbot demos
 
-TigerGraph-MCP supports multiple AI agent frameworks. Choose the one that fits your workflow:
+TigerGraph-MCP also works with agent frameworks. Choose the one that fits your workflow:
 
 ### LangGraph (Recommended)
 
