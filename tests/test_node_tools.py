@@ -3,6 +3,8 @@
 import unittest
 from unittest.mock import patch
 
+from pyTigerGraph.common.exception import TigerGraphException
+
 from tests.mcp import MCPToolTestBase
 from tigergraph_mcp.tools.node_tools import (
     add_node,
@@ -196,7 +198,7 @@ class TestHasNode(MCPToolTestBase):
 
         result = await has_node(vertex_type="Person", vertex_id="u1")
         resp = self.assert_success(result)
-        self.assertTrue(resp["data"]["exists"])
+        self.assertIs(resp["data"]["exists"], True)
 
     @patch(PATCH_TARGET)
     async def test_not_exists(self, mock_gc):
@@ -205,7 +207,37 @@ class TestHasNode(MCPToolTestBase):
 
         result = await has_node(vertex_type="Person", vertex_id="nope")
         resp = self.assert_success(result)
-        self.assertFalse(resp["data"]["exists"])
+        self.assertIs(resp["data"]["exists"], False)
+
+    @patch(PATCH_TARGET)
+    async def test_error_601_means_not_exists(self, mock_gc):
+        # What TigerGraph actually returns for a vertex ID that isn't there.
+        mock_gc.return_value = self.mock_conn
+
+        for code in ("601", 601):
+            with self.subTest(code=code):
+                self.mock_conn.getVerticesById.side_effect = TigerGraphException(
+                    "Input parameter 'nope' is not a valid vertex id for vertex type = Person.",
+                    code,
+                )
+                result = await has_node(vertex_type="Person", vertex_id="nope")
+                resp = self.assert_success(result)
+                self.assertIs(resp["data"]["exists"], False)
+
+    @patch(PATCH_TARGET)
+    async def test_other_errors_still_fail(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for error in (
+            TigerGraphException("Vertex type 'Persn' does not exist.", "REST-30000"),
+            TigerGraphException("Unexpected response", None),
+            ConnectionError("Connection refused"),
+        ):
+            with self.subTest(error=str(error)):
+                self.mock_conn.getVerticesById.side_effect = error
+                result = await has_node(vertex_type="Person", vertex_id="u1")
+                resp = self.assert_error(result)
+                self.assertNotIn("exists", resp.get("data") or {})
 
 
 class TestGetNodeEdges(MCPToolTestBase):
@@ -246,7 +278,58 @@ class TestGetNodeEdges(MCPToolTestBase):
             sourceVertexType="Person",
             sourceVertexId="u1",
             edgeType="FOLLOWS",
+            limit=100,
         )
+
+    @patch(PATCH_TARGET)
+    async def test_limit_is_passed_to_tigergraph(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getEdges.return_value = [
+            {"e_type": "FOLLOWS", "from_id": "u1", "to_id": "u2"},
+            {"e_type": "FOLLOWS", "from_id": "u1", "to_id": "u3"},
+        ]
+
+        result = await get_node_edges(vertex_type="Person", vertex_id="u1", limit=2)
+        resp = self.assert_success(result)
+        self.assertEqual(self.mock_conn.getEdges.call_args.kwargs["limit"], 2)
+        self.assertEqual(resp["data"]["count"], 2)
+        self.assertTrue(resp["data"]["has_more"])
+
+    @patch(PATCH_TARGET)
+    async def test_numeric_string_limit_accepted(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getEdges.return_value = []
+
+        result = await get_node_edges(vertex_type="Person", vertex_id="u1", limit="5")
+        self.assert_success(result)
+        self.assertEqual(self.mock_conn.getEdges.call_args.kwargs["limit"], 5)
+
+    @patch(PATCH_TARGET)
+    async def test_no_limit(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getEdges.return_value = [
+            {"e_type": "FOLLOWS", "from_id": "u1", "to_id": f"u{i}"} for i in range(150)
+        ]
+
+        result = await get_node_edges(vertex_type="Person", vertex_id="u1", limit=None)
+        resp = self.assert_success(result)
+        self.assertIsNone(self.mock_conn.getEdges.call_args.kwargs["limit"])
+        self.assertEqual(resp["data"]["count"], 150)
+
+    @patch(PATCH_TARGET)
+    async def test_invalid_limit_rejected_before_calling(self, mock_gc):
+        # limit=-1 used to be sliced locally as edges[:-1], silently dropping
+        # the last edge.
+        mock_gc.return_value = self.mock_conn
+
+        for limit in (-1, 0, True, "ten", 2.5):
+            with self.subTest(limit=limit):
+                result = await get_node_edges(
+                    vertex_type="Person", vertex_id="u1", limit=limit
+                )
+                resp = self.assert_error(result)
+                self.assertIn("positive integer", resp["error"])
+        self.mock_conn.getEdges.assert_not_called()
 
 
 class TestProfilePropagation(MCPToolTestBase):

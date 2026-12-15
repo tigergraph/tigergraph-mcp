@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **`has_node` reports a missing vertex as `exists: false`** — TigerGraph answers a lookup of an ID that isn't there with error 601, which the tool passed on as a failure, so an agent couldn't tell "doesn't exist" from "something broke". Other errors are still reported as errors, and `exists` is now always `true` or `false`.
+- **`get_node_degree` rejects an unknown `direction`** — anything other than `outgoing`, `incoming` or `both` is refused before a query runs. A typo such as `out` used to run the `both` query and return an unrelated GSQL error or wrong counts. Leaving `direction` null still counts both directions, and the total now includes outgoing edges too.
+- **`get_node_edges` passes `limit` to TigerGraph** — the limit is applied by the server instead of fetching every edge and slicing the list. It must be a positive integer, or null for no limit. `limit=-1` used to drop the vertex's last edge, and `limit=0` used to return every edge; both are now rejected.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added
