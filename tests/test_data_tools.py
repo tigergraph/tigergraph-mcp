@@ -121,7 +121,212 @@ class TestGenerateLoadingJobGsql(unittest.TestCase):
         self.assertIn("$2", gsql_str)
 
 
+# Person (PRIMARY_ID id STRING, name STRING, age INT) and
+# FOLLOWS (FROM Person, TO Person, since DATETIME, weight DOUBLE), as getSchema
+# reports them: the primary ID is separate from the attribute list.
+SCHEMA = {
+    "VertexTypes": [{
+        "Name": "Person",
+        "PrimaryId": {
+            "AttributeName": "id",
+            "AttributeType": {"Name": "STRING"},
+            "PrimaryIdAsAttribute": True,
+        },
+        "Attributes": [
+            {"AttributeName": "name", "AttributeType": {"Name": "STRING"}},
+            {"AttributeName": "age", "AttributeType": {"Name": "INT"}},
+        ],
+    }],
+    "EdgeTypes": [{
+        "Name": "FOLLOWS",
+        "FromVertexTypeName": "Person",
+        "ToVertexTypeName": "Person",
+        "IsDirected": True,
+        "Attributes": [
+            {"AttributeName": "since", "AttributeType": {"Name": "DATETIME"}},
+            {"AttributeName": "weight", "AttributeType": {"Name": "DOUBLE"}},
+        ],
+    }],
+}
+
+
+def _vertex_job(attribute_mappings, vertex_type="Person"):
+    return [{
+        "file_alias": "f1",
+        "file_path": "/data/people.csv",
+        "node_mappings": [
+            {"vertex_type": vertex_type, "attribute_mappings": attribute_mappings}
+        ],
+    }]
+
+
+def _edge_job(attribute_mappings):
+    return [{
+        "file_alias": "f1",
+        "file_path": "/data/follows.csv",
+        "edge_mappings": [{
+            "edge_type": "FOLLOWS",
+            "source_column": 0,
+            "target_column": 1,
+            "attribute_mappings": attribute_mappings,
+        }],
+    }]
+
+
+class TestLoadingJobFollowsSchemaOrder(unittest.TestCase):
+    """VALUES are positional in GSQL, so they must follow the schema."""
+
+    def test_vertex_values_placed_by_name(self):
+        # CSV columns id,age,name: listed in file order, not schema order.
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"id": 0, "age": 1, "name": 2}), schema=SCHEMA
+        )
+        self.assertIn("TO VERTEX Person VALUES($0, $2, $1)", gsql_str)
+
+    def test_unmapped_attribute_is_skipped(self):
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"age": 1, "id": 0}), schema=SCHEMA
+        )
+        self.assertIn("TO VERTEX Person VALUES($0, _, $1)", gsql_str)
+
+    def test_header_names_are_placed_too(self):
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"name": "user_name", "id": "user_id"}), schema=SCHEMA
+        )
+        self.assertIn('TO VERTEX Person VALUES($"user_id", $"user_name", _)', gsql_str)
+
+    def test_unknown_attribute_rejected(self):
+        with self.assertRaises(ValueError) as ctx:
+            _generate_loading_job_gsql(
+                "G", "j", _vertex_job({"id": 0, "nmae": 1}), schema=SCHEMA
+            )
+        self.assertIn("'nmae'", str(ctx.exception))
+        self.assertIn("id, name, age", str(ctx.exception))
+
+    def test_primary_id_required(self):
+        with self.assertRaises(ValueError) as ctx:
+            _generate_loading_job_gsql(
+                "G", "j", _vertex_job({"name": 1, "age": 2}), schema=SCHEMA
+            )
+        self.assertIn("must include 'id'", str(ctx.exception))
+
+    def test_edge_attributes_placed_by_name(self):
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _edge_job({"weight": 2, "since": 3}), schema=SCHEMA
+        )
+        self.assertIn("TO EDGE FOLLOWS VALUES($0, $1, $3, $2)", gsql_str)
+
+    def test_edge_without_attribute_mappings_skips_attributes(self):
+        gsql_str = _generate_loading_job_gsql("G", "j", _edge_job({}), schema=SCHEMA)
+        self.assertIn("TO EDGE FOLLOWS VALUES($0, $1, _, _)", gsql_str)
+
+    def test_unknown_edge_attribute_rejected(self):
+        with self.assertRaises(ValueError) as ctx:
+            _generate_loading_job_gsql("G", "j", _edge_job({"wieght": 2}), schema=SCHEMA)
+        self.assertIn("Edge 'FOLLOWS' has no attribute 'wieght'", str(ctx.exception))
+
+    def test_type_missing_from_schema_keeps_mapping_order(self):
+        # Left for GSQL to report; nothing to order by.
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"id": 0, "b": 1, "a": 2}, vertex_type="Other"),
+            schema=SCHEMA,
+        )
+        self.assertIn("TO VERTEX Other VALUES($0, $1, $2)", gsql_str)
+
+    def test_single_primary_key_vertex_uses_declared_order(self):
+        # PRIMARY KEY syntax: the key is listed among the attributes, in the
+        # place it was declared (not necessarily first).
+        schema = {"VertexTypes": [{
+            "Name": "Account",
+            "PrimaryId": {"AttributeName": "name", "IsPrimaryKey": True},
+            "Attributes": [
+                {"AttributeName": "score"},
+                {"AttributeName": "name"},
+                {"AttributeName": "isBlocked"},
+            ],
+        }]}
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"name": 0, "isBlocked": 1, "score": 2}, vertex_type="Account"),
+            schema=schema,
+        )
+        self.assertIn("TO VERTEX Account VALUES($2, $0, $1)", gsql_str)
+
+        with self.assertRaises(ValueError) as ctx:
+            _generate_loading_job_gsql(
+                "G", "j", _vertex_job({"score": 2}, vertex_type="Account"), schema=schema
+            )
+        self.assertIn("must include 'name'", str(ctx.exception))
+
+    def test_edge_discriminator_required(self):
+        schema = {"EdgeTypes": [{
+            "Name": "FOLLOWS",
+            "Attributes": [
+                {"AttributeName": "since", "IsDiscriminator": True},
+                {"AttributeName": "weight"},
+            ],
+        }]}
+        with self.assertRaises(ValueError) as ctx:
+            _generate_loading_job_gsql("G", "j", _edge_job({"weight": 2}), schema=schema)
+        self.assertIn("must include 'since'", str(ctx.exception))
+
+    def test_unrecognised_keyed_vertex_keeps_mapping_order(self):
+        # A key that is neither PRIMARY_ID-style nor listed among the
+        # attributes isn't guessed at.
+        schema = {"VertexTypes": [{
+            "Name": "Movie",
+            "PrimaryId": {"AttributeName": "id", "AttributeType": {"Name": "UINT"}},
+            "Attributes": [
+                {"AttributeName": "title", "IsPartOfCompositeKey": True},
+                {"AttributeName": "year", "IsPartOfCompositeKey": True},
+            ],
+        }]}
+        gsql_str = _generate_loading_job_gsql(
+            "G", "j", _vertex_job({"id": 0, "year": 1, "title": 2}, vertex_type="Movie"),
+            schema=schema,
+        )
+        self.assertIn("TO VERTEX Movie VALUES($0, $1, $2)", gsql_str)
+
+
 class TestCreateLoadingJob(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_values_ordered_from_current_schema(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getSchema.return_value = SCHEMA
+        self.mock_conn.gsql.return_value = "Successfully created loading job"
+
+        result = await create_loading_job(
+            job_name="load_people", files=_vertex_job({"id": 0, "age": 1, "name": 2})
+        )
+        self.assert_success(result)
+        self.mock_conn.getSchema.assert_awaited_once_with(udts=False, force=True)
+        gsql_arg = self.mock_conn.gsql.call_args[0][0]
+        self.assertIn("TO VERTEX Person VALUES($0, $2, $1)", gsql_arg)
+
+    @patch(PATCH_TARGET)
+    async def test_mapping_mismatch_not_sent_to_server(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getSchema.return_value = SCHEMA
+
+        result = await create_loading_job(
+            job_name="load_people", files=_vertex_job({"id": 0, "nmae": 1})
+        )
+        resp = self.assert_error(result)
+        self.assertIn("'nmae'", resp["error"])
+        self.mock_conn.gsql.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_schema_read_failure_is_named(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getSchema.side_effect = Exception("403 Forbidden")
+
+        result = await create_loading_job(
+            job_name="load_people", files=_vertex_job({"id": 0, "name": 1})
+        )
+        resp = self.assert_error(result)
+        self.assertIn("Could not read the schema", resp["error"])
+        self.assertIn("403 Forbidden", resp["error"])
+        self.mock_conn.gsql.assert_not_called()
 
     @patch(PATCH_TARGET)
     async def test_success(self, mock_gc):

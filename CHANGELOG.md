@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Install from `tigergraph/tigergraph`** — the plugin is listed in the [tigergraph/tigergraph](https://github.com/tigergraph/tigergraph) marketplace. The marketplace in this repository keeps working for existing installs. To switch, remove it with `claude plugin marketplace remove tigergraph`, then add the new one; the plugin keeps its name.
 
+### Fixed
+
+- **`create_loading_job` loads each column into the attribute it is mapped to** — `attribute_mappings` names the attribute for each column, but the names were ignored and the values were written in the order the mapping listed them. GSQL assigns `VALUES` by position, so for `Person (id, name, age)` the mapping `{"id": 0, "age": 1, "name": 2}` loaded ages into `name` and names into `age`, and the job still reported success. The tool now reads the graph's schema and places each value by attribute name. An attribute left out of a mapping is not loaded (`_`), including the attributes of an edge mapped with no `attribute_mappings`. An unknown attribute name, or a mapping without a vertex's primary key or an edge's discriminator, is reported before the job is created.
+
 ## [1.0.4] - 2026-09-28
 
 ### Added
