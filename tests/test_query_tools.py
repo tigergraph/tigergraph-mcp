@@ -199,6 +199,49 @@ class TestInstallQuery(MCPToolTestBase):
         self.assertIsNone(resp["data"]["query_name"])
         self.mock_conn.gsql.assert_awaited_once()
 
+    @patch(PATCH_TARGET)
+    async def test_statement_runs_in_its_graph(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.graphname = "Default"
+        self.mock_conn.gsql.return_value = "Successfully created queries: [q1]."
+
+        cases = [
+            # FOR GRAPH names the graph
+            ("CREATE QUERY q1() FOR GRAPH Social { PRINT 1; }", "USE GRAPH Social\n"),
+            ("create query q1() for graph Social { PRINT 1; }", "USE GRAPH Social\n"),
+            # no FOR GRAPH: the connection's graph
+            ("CREATE QUERY q1() { PRINT 1; }", "USE GRAPH Default\n"),
+        ]
+        for text, prefix in cases:
+            with self.subTest(text=text):
+                self.mock_conn.gsql.reset_mock()
+                self.assert_success(await install_query(query_text=text))
+                self.assertEqual(self.mock_conn.gsql.await_args.args[0], prefix + text)
+
+    @patch(PATCH_TARGET)
+    async def test_text_that_selects_a_graph_is_sent_unchanged(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created queries: [q1]."
+
+        text = "use graph Social\nCREATE QUERY q1() FOR GRAPH Social { PRINT 1; }"
+        self.assert_success(await install_query(query_text=text))
+        self.assertEqual(self.mock_conn.gsql.await_args.args[0], text)
+
+    @patch(PATCH_TARGET)
+    async def test_gsql_error_output_is_an_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for output in (
+            "Error: Currently not using any graphs! Please use 'USE GRAPH' command to switch to a graph.",
+            "Using graph 'G'\nSemantic Check Fails: The vertex type Persn does not exist.",
+            "Using graph 'G'\n\nType Check Error in query q1 (TYP-523): line 2, col 47\n"
+            "An undefined variable Nope in current scope\n"
+            "Saved as draft query with type/semantic error: [q1].",
+        ):
+            with self.subTest(output=output):
+                self.mock_conn.gsql.return_value = output
+                self.assert_error(await install_query(query_text="CREATE QUERY q1() FOR GRAPH G { PRINT 1; }"))
+
 
 class TestDropQuery(MCPToolTestBase):
 

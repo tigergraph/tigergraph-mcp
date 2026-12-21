@@ -914,6 +914,29 @@ _CREATE_QUERY_RE = re.compile(
 )
 
 
+_USE_GRAPH_RE = re.compile(r"^\s*USE\s+GRAPH\b", re.IGNORECASE)
+_FOR_GRAPH_RE = re.compile(r"\bFOR\s+GRAPH\s+([A-Za-z_]\w*)", re.IGNORECASE)
+# GSQL returns these as output instead of raising. A query with type or syntax
+# errors is kept only as a draft, which cannot be installed.
+_GSQL_FAILURE_RE = re.compile(
+    r"^\s*Error:|Semantic Check Fails|Saved as draft query",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _with_graph(query_text: str, default_graph: Optional[str]) -> str:
+    """Prefix ``USE GRAPH`` unless the text selects a graph itself.
+
+    GSQL runs a statement in no graph unless one is selected, and then rejects
+    CREATE QUERY even when the statement says FOR GRAPH.
+    """
+    if _USE_GRAPH_RE.match(query_text):
+        return query_text
+    match = _FOR_GRAPH_RE.search(query_text)
+    graph = match.group(1) if match else default_graph
+    return f"USE GRAPH {graph}\n{query_text}" if graph else query_text
+
+
 def _extract_query_name(query_text: str) -> Optional[str]:
     """Name from the first ``CREATE [OR REPLACE] [DISTRIBUTED] QUERY <name>``, or None."""
     match = _CREATE_QUERY_RE.search(query_text)
@@ -928,7 +951,7 @@ async def install_query(
     """Install a query."""
     try:
         conn = get_connection(profile=profile, graph_name=graph_name)
-        result = await conn.gsql(query_text)
+        result = await conn.gsql(_with_graph(query_text, conn.graphname))
         result_str = str(result) if result else ""
 
         # Try to extract query name from query_text. This only labels the
@@ -936,7 +959,7 @@ async def install_query(
         # parse must never turn a successful creation into an error.
         query_name = _extract_query_name(query_text) or "unknown"
 
-        if gsql_has_error(result_str):
+        if gsql_has_error(result_str) or _GSQL_FAILURE_RE.search(result_str):
             return format_error(
                 operation="install_query",
                 error=TigerGraphException(result_str),
