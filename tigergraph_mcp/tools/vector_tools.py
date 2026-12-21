@@ -22,6 +22,7 @@ from mcp.types import Tool, TextContent
 
 from ..tool_names import TigerGraphToolName
 from ..connection_manager import get_connection
+from .gsql_text import gsql_identifier, gsql_string, positive_int
 
 
 # =============================================================================
@@ -735,7 +736,7 @@ async def search_top_k_similarity(
 
         optional_params = "distance_map: @@distances"
         if ef:
-            optional_params += f", ef: {ef}"
+            optional_params += f", ef: {positive_int(ef, 'ef')}"
 
         print_clause = "PRINT v WITH VECTOR;" if return_vectors else "PRINT v;"
 
@@ -743,7 +744,7 @@ async def search_top_k_similarity(
             f"USE GRAPH {gname}\n"
             f"CREATE QUERY {query_name}(LIST<FLOAT> query_vec, INT k) FOR GRAPH {gname} SYNTAX v3 {{\n"
             f"  MapAccum<VERTEX, FLOAT> @@distances;\n"
-            f"  v = vectorSearch({{{vertex_type}.{vector_attribute}}}, query_vec, k, {{ {optional_params} }});\n"
+            f"  v = vectorSearch({{{gsql_identifier(vertex_type, 'vertex_type')}.{gsql_identifier(vector_attribute, 'vector_attribute')}}}, query_vec, k, {{ {optional_params} }});\n"
             f"  {print_clause}\n"
             f"  PRINT @@distances AS distances;\n"
             f"}}\n"
@@ -843,10 +844,15 @@ async def fetch_vector(
         conn = get_connection(profile=profile, graph_name=graph_name)
         gname = conn.graphname
 
+        if not vertex_ids:
+            raise ValueError("vertex_ids must not be empty")
+        # IDs go in as escaped literals and the type name is validated, so
+        # caller input can never change the shape of the generated query.
+        vtype = gsql_identifier(vertex_type, "vertex_type")
         query_name = f"_fetch_vec_{uuid.uuid4().hex[:8]}"
 
         to_vertex_calls = "\n  ".join(
-            f'@@seeds += to_vertex("{vid}", "{vertex_type}");'
+            f'@@seeds += to_vertex({gsql_string(vid)}, "{vtype}");'
             for vid in vertex_ids
         )
 
