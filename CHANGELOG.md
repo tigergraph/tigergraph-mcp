@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`discover_tools` recommends the tools that fit the task** — it matched any word of the task as a fragment of a tool's keywords, so common words such as "a" or "the" matched nearly every tool, and results came back in a fixed order rather than by relevance. A task like "cancel a slow running query" returned schema and node tools. Results now fit the task and come back best match first. Tools the server is configured not to serve are no longer recommended.
 - **Failed tool calls are flagged as errors** — a tool that failed returned its error message as an ordinary result, so a client or agent that checks the MCP `isError` flag treated the call as a success. Failures now set the flag, under both the 1.x and 2.x MCP SDKs. The message text is unchanged.
+- **`generate_gsql` failed on every call** — it returned `Failed to generate GSQL query due to: '@@seeds'` for any request. It generates queries again.
 
 ### Security
 
