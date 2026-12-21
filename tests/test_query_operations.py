@@ -12,7 +12,6 @@ from tigergraph_mcp.tools.query_tools import (
     find_shortest_path,
     get_query_install_status,
     get_query_result,
-    get_query_statistics,
     get_query_status,
     install_queries,
     run_installed_query,
@@ -141,35 +140,6 @@ class TestInstallQueries(MCPToolTestBase):
         self.assertEqual(resp["data"]["status"], {"message": "SUCCESS"})
 
 
-class TestQueryStatistics(MCPToolTestBase):
-
-    @patch(PATCH_TARGET)
-    async def test_success(self, mock_gc):
-        mock_gc.return_value = self.mock_conn
-        self.mock_conn.getStatistics.return_value = {"/query/G/q1": {"CompletedRequests": 4}}
-
-        resp = self.assert_success(await get_query_statistics(seconds=30, segments=5))
-        self.mock_conn.getStatistics.assert_awaited_once_with(seconds=30, segments=5)
-        self.assertIn("/query/G/q1", resp["data"]["statistics"])
-
-    @patch(PATCH_TARGET)
-    async def test_segments_left_out_when_not_given(self, mock_gc):
-        mock_gc.return_value = self.mock_conn
-        self.mock_conn.getStatistics.return_value = {}
-
-        resp = self.assert_success(await get_query_statistics())
-        self.mock_conn.getStatistics.assert_awaited_once_with(seconds=10)
-        self.assertIn("No queries ran", resp["summary"])
-
-    @patch(PATCH_TARGET)
-    async def test_bounds(self, mock_gc):
-        mock_gc.return_value = self.mock_conn
-        for kwargs in ({"seconds": 0}, {"seconds": 60}, {"seconds": 10, "segments": 101}):
-            with self.subTest(**kwargs):
-                self.assert_error(await get_query_statistics(**kwargs))
-        self.mock_conn.getStatistics.assert_not_called()
-
-
 class TestPaths(MCPToolTestBase):
 
     SRC = [{"vertex_type": "Person", "vertex_id": "alice"}]
@@ -231,7 +201,7 @@ class TestClassification(unittest.TestCase):
 
     def test_reads_are_read_only(self):
         for name in ("get_query_status", "get_query_result", "get_query_install_status",
-                     "get_query_statistics", "find_shortest_path", "find_all_paths",
+                     "find_shortest_path", "find_all_paths",
                      "get_server_info"):
             self.assertIn(f"tigergraph__{name}", READ_ONLY)
 

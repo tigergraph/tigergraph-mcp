@@ -54,7 +54,6 @@ READ_ONLY = frozenset({
     "tigergraph__find_shortest_path",
     "tigergraph__get_query_install_status",
     "tigergraph__get_query_result",
-    "tigergraph__get_query_statistics",
     "tigergraph__get_query_status",
     "tigergraph__get_running_queries",
     "tigergraph__show_query",

@@ -819,17 +819,6 @@ TOOL_METADATA: Dict[str, ToolMetadata] = {
         examples=[{"description": 'Check an install', "parameters": {'request_id': '<request id>'}}]
     ),
 
-    "tigergraph__get_query_statistics": ToolMetadata(
-        category=ToolCategory.QUERY,
-        prerequisites=[],
-        related_tools=['tigergraph__get_running_queries', 'tigergraph__abort_query'],
-        common_next_steps=['tigergraph__get_running_queries'],
-        use_cases=['Finding slow queries', 'Measuring query latency and throughput'],
-        complexity="basic",
-        keywords=['statistics', 'performance', 'latency', 'qps', 'slow', 'throughput', 'metrics'],
-        examples=[{"description": 'Last 30 seconds', "parameters": {'seconds': 30}}]
-    ),
-
     "tigergraph__find_shortest_path": ToolMetadata(
         category=ToolCategory.QUERY,
         prerequisites=[],

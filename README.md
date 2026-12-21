@@ -629,7 +629,7 @@ when credentials arrive as headers.
 
 ### Serving a Subset of the Tools
 
-All 69 tools are offered by default. An agent carries every tool it is given on **every**
+All 79 tools are offered by default. An agent carries every tool it is given on **every**
 request, so a deployment that only needs some of them can say so:
 
 ```bash
@@ -664,9 +664,9 @@ Roughly what each choice costs an agent:
 
 | Served | Tools | ~Tokens |
 |---|---|---|
-| everything | 69 | 29,100 |
-| `read-only` | 37 | 12,400 |
-| `schema,query` | 21 | 9,100 |
+| everything | 79 | 33,100 |
+| `read-only` | 44 | 15,000 |
+| `schema,query` | 30 | 12,800 |
 
 Note that `discovery` and `utility` are not added automatically. If you narrow by category,
 include them where the agent needs to discover tools or route calls by profile:
@@ -1053,7 +1053,6 @@ asyncio.run(main())
 - `tigergraph__get_running_queries` / `tigergraph__abort_query` — List the queries running on a graph, and abort them by request ID
 - `tigergraph__get_query_status` / `tigergraph__get_query_result` — Follow a query started with `run_installed_query_async` and fetch its result
 - `tigergraph__install_queries` / `tigergraph__get_query_install_status` — Install existing queries in the background (TigerGraph 4.1+)
-- `tigergraph__get_query_statistics` — Recent latency and throughput per query endpoint
 - `tigergraph__find_shortest_path` / `tigergraph__find_all_paths` — Paths between vertices, with optional vertex and edge filters
 
 ### Loading Job Operations

@@ -121,7 +121,6 @@ from .tools import (
     get_query_result,
     install_queries,
     get_query_install_status,
-    get_query_statistics,
     find_shortest_path,
     find_all_paths,
     # Loading job tools
@@ -499,8 +498,6 @@ class MCPServer:
                         return await install_queries(**arguments)
                     case TigerGraphToolName.GET_QUERY_INSTALL_STATUS:
                         return await get_query_install_status(**arguments)
-                    case TigerGraphToolName.GET_QUERY_STATISTICS:
-                        return await get_query_statistics(**arguments)
                     case TigerGraphToolName.FIND_SHORTEST_PATH:
                         return await find_shortest_path(**arguments)
                     case TigerGraphToolName.FIND_ALL_PATHS:

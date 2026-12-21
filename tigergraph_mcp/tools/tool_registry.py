@@ -69,7 +69,6 @@ from .query_tools import (
     get_query_result_tool,
     install_queries_tool,
     get_query_install_status_tool,
-    get_query_statistics_tool,
     find_shortest_path_tool,
     find_all_paths_tool,
 )
@@ -182,7 +181,6 @@ _ALL_TOOLS: List[Tool] = [
     get_query_result_tool,
     install_queries_tool,
     get_query_install_status_tool,
-    get_query_statistics_tool,
     find_shortest_path_tool,
     find_all_paths_tool,
     # Loading job tools

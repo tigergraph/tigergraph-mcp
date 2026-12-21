@@ -92,7 +92,6 @@ from .query_tools import (
     get_query_result_tool,
     install_queries_tool,
     get_query_install_status_tool,
-    get_query_statistics_tool,
     find_shortest_path_tool,
     find_all_paths_tool,
     run_query,
@@ -112,7 +111,6 @@ from .query_tools import (
     get_query_result,
     install_queries,
     get_query_install_status,
-    get_query_statistics,
     find_shortest_path,
     find_all_paths,
 )
@@ -279,7 +277,6 @@ __all__ = [
     "get_query_result_tool",
     "install_queries_tool",
     "get_query_install_status_tool",
-    "get_query_statistics_tool",
     "find_shortest_path_tool",
     "find_all_paths_tool",
     "run_query",
@@ -299,7 +296,6 @@ __all__ = [
     "get_query_result",
     "install_queries",
     "get_query_install_status",
-    "get_query_statistics",
     "find_shortest_path",
     "find_all_paths",
     # Loading job tools

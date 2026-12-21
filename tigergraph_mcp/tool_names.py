@@ -66,7 +66,6 @@ class TigerGraphToolName(str, Enum):
     GET_QUERY_RESULT = "tigergraph__get_query_result"
     INSTALL_QUERIES = "tigergraph__install_queries"
     GET_QUERY_INSTALL_STATUS = "tigergraph__get_query_install_status"
-    GET_QUERY_STATISTICS = "tigergraph__get_query_statistics"
     FIND_SHORTEST_PATH = "tigergraph__find_shortest_path"
     FIND_ALL_PATHS = "tigergraph__find_all_paths"
 

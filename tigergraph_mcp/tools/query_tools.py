@@ -124,14 +124,6 @@ class GetQueryInstallStatusToolInput(BaseModel):
     request_id: str = Field(..., description="Request ID returned by 'install_queries'.")
 
 
-class GetQueryStatisticsToolInput(BaseModel):
-    """Input schema for query performance statistics."""
-    profile: Optional[str] = Field(None, description="Connection profile name. Omit to use the active default profile. Use 'list_connections' to see available profiles.")
-    graph_name: Optional[str] = Field(None, description="Name of the graph. If not provided, uses default connection.")
-    seconds: int = Field(10, description="How many recent seconds to report on, from 1 to 59.")
-    segments: Optional[int] = Field(None, description="Number of latency percentile segments, from 1 to 100. Default is 10.")
-
-
 class VertexRef(BaseModel):
     vertex_type: str = Field(..., description="Vertex type.")
     vertex_id: Union[str, int] = Field(..., description="Vertex ID.")
@@ -630,19 +622,6 @@ get_query_install_status_tool = Tool(
         "**Related Tools:** install_queries"
     ),
     inputSchema=GetQueryInstallStatusToolInput.model_json_schema(),
-)
-
-get_query_statistics_tool = Tool(
-    name=TigerGraphToolName.GET_QUERY_STATISTICS,
-    description=(
-        "Get recent performance of each query endpoint on a graph: completed requests, queries per second "
-        "and latency percentiles. Returns nothing when no query ran in the period.\n\n"
-        "**Use When:**\n"
-        "  • Finding which queries are slow\n"
-        "  • Checking load before running a heavy query\n\n"
-        "**Related Tools:** get_running_queries, abort_query"
-    ),
-    inputSchema=GetQueryStatisticsToolInput.model_json_schema(),
 )
 
 find_shortest_path_tool = Tool(
@@ -1574,45 +1553,6 @@ async def get_query_install_status(
             operation="get_query_install_status",
             error=e,
             context={"request_id": request_id, "graph_name": graph_name or "default"},
-        )
-
-
-async def get_query_statistics(
-    seconds: int = 10,
-    segments: Optional[int] = None,
-    profile: Optional[str] = None,
-    graph_name: Optional[str] = None,
-) -> List[TextContent]:
-    """Recent per-endpoint query performance."""
-    try:
-        # Kept under 60, the stricter of the limits the documented versions give.
-        seconds = positive_int(seconds, "seconds")
-        if seconds > 59:
-            raise ValueError(f"Invalid seconds '{seconds}': must be between 1 and 59.")
-        kwargs = {"seconds": seconds}
-        if segments is not None:
-            segments = positive_int(segments, "segments")
-            if segments > 100:
-                raise ValueError(f"Invalid segments '{segments}': must be between 1 and 100.")
-            kwargs["segments"] = segments
-
-        conn = get_connection(profile=profile, graph_name=graph_name)
-        result = await conn.getStatistics(**kwargs)
-        endpoints = len(result) if isinstance(result, dict) else 0
-        return format_success(
-            operation="get_query_statistics",
-            summary=(
-                f"Statistics for {endpoints} endpoint(s) over the last {seconds} seconds" if endpoints
-                else f"No queries ran in the last {seconds} seconds"
-            ),
-            data={"seconds": seconds, "statistics": result},
-            metadata={"graph_name": conn.graphname},
-        )
-    except Exception as e:
-        return format_error(
-            operation="get_query_statistics",
-            error=e,
-            context={"graph_name": graph_name or "default"},
         )
 
 
