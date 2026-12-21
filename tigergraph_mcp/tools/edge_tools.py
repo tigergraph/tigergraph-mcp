@@ -77,7 +77,7 @@ class DeleteEdgeToolInput(BaseModel):
     edge_type: str = Field(..., description="Type of the edge.")
     target_vertex_type: str = Field(..., description="Type of the target vertex.")
     target_vertex_id: Optional[Union[str, int]] = Field(None, description="ID of the target vertex. May be omitted only together with 'where', to delete the matching edges to any target of this type.")
-    where: Optional[str] = Field(None, description="Only delete edges whose attributes meet this condition, such as 'amount>100'.")
+    where: Optional[str] = Field(None, description="Only delete edges whose attributes meet this condition, written without spaces, such as 'amount>100'. Conditions containing &, #, + or % are not supported.")
 
 
 class DeleteEdgesToolInput(BaseModel):

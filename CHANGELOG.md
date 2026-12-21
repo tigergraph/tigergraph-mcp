@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Install queries in the background** — `install_queries` installs queries that already exist on the graph without waiting, and `get_query_install_status` reports progress. Requires TigerGraph 4.1 or later.
 - **Path finding** — `find_shortest_path` and `find_all_paths` find how vertices are connected, with optional conditions on the vertices and edges a path may use. Before, this needed a hand-written query.
 - **Server version and health** — `get_server_info` reports whether the server is reachable and which version it runs.
-- **`delete_edge` can delete by condition** — a new `where` argument deletes only the edges whose attributes match, and with it the target ID may be left out to match edges to any target of that type. Conditions containing `&`, `#`, `+` or `%` are not supported yet.
+- **`delete_edge` can delete by condition** — a new `where` argument deletes only the edges whose attributes match, and with it the target ID may be left out to match edges to any target of that type. A condition is written without spaces, such as `amount>100`. Conditions containing `&`, `#`, `+` or `%` are not supported yet.
 - **`get_vertex_count` can count the latest data** — a new `realtime` argument skips the count cached for up to 30 seconds.
 - **Install in Codex and GitHub Copilot CLI** — the plugin now also has an [Agent Plugins](https://agent-plugins.org) manifest (`plugin.json` and `mcp.json` at the plugin root), which these agents load. They read the connection details from a `.env` file rather than prompting for them.
 
