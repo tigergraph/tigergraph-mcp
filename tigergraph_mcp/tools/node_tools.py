@@ -852,6 +852,10 @@ async def has_node(
 ) -> List[TextContent]:
     """Check if a node exists in the graph."""
     try:
+        # Checked here because str(None) would look up a vertex named "None".
+        if vertex_id is None or vertex_id == "":
+            raise ValueError("vertex_id is required")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
 
         try:

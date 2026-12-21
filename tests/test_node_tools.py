@@ -228,6 +228,17 @@ class TestHasNode(MCPToolTestBase):
         self.mock_conn.getVerticesById.assert_awaited_once_with("Person", "0")
 
     @patch(PATCH_TARGET)
+    async def test_missing_id_rejected(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for vertex_id in (None, ""):
+            with self.subTest(vertex_id=vertex_id):
+                result = await has_node(vertex_type="Person", vertex_id=vertex_id)
+                resp = self.assert_error(result)
+                self.assertIn("vertex_id is required", resp["error"])
+        self.mock_conn.getVerticesById.assert_not_called()
+
+    @patch(PATCH_TARGET)
     async def test_error_601_means_not_exists(self, mock_gc):
         # What TigerGraph actually returns for a vertex ID that isn't there.
         mock_gc.return_value = self.mock_conn
