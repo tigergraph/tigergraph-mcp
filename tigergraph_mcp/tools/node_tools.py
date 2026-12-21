@@ -855,7 +855,9 @@ async def has_node(
         conn = get_connection(profile=profile, graph_name=graph_name)
 
         try:
-            result = await conn.getVerticesById(vertex_type, vertex_id)
+            # As a string, so an integer ID 0 isn't taken by pyTigerGraph for
+            # "no ID given".
+            result = await conn.getVerticesById(vertex_type, str(vertex_id))
         except TigerGraphException as e:
             # TigerGraph answers a lookup of a missing vertex with error 601
             # ("not a valid vertex id") rather than an empty list. That is the

@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`has_node` reports a missing vertex as `exists: false`** — TigerGraph answers a lookup of an ID that isn't there with error 601, which the tool passed on as a failure, so an agent couldn't tell "doesn't exist" from "something broke". Other errors are still reported as errors, and `exists` is now always `true` or `false`.
+- **`has_node` reports a missing vertex as `exists: false`** — TigerGraph answers a lookup of an ID that isn't there with error 601, which the tool passed on as a failure, so an agent couldn't tell "doesn't exist" from "something broke". Other errors are still reported as errors, and `exists` is now always `true` or `false`, including for an integer ID `0`, which pyTigerGraph used to refuse as "no ID given".
 - **`get_node_degree` rejects an unknown `direction`** — anything other than `outgoing`, `incoming` or `both` is refused before a query runs. A typo such as `out` used to run the `both` query and return an unrelated GSQL error or wrong counts. Leaving `direction` null still counts both directions, and the total now includes outgoing edges too.
 - **`get_node_edges` passes `limit` to TigerGraph** — the limit is applied by the server instead of fetching every edge and slicing the list. It must be a positive integer, or null for no limit. `limit=-1` used to drop the vertex's last edge, and `limit=0` used to return every edge; both are now rejected.
 

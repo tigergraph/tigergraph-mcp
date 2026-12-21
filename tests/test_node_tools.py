@@ -210,6 +210,24 @@ class TestHasNode(MCPToolTestBase):
         self.assertIs(resp["data"]["exists"], False)
 
     @patch(PATCH_TARGET)
+    async def test_integer_id_zero(self, mock_gc):
+        # pyTigerGraph refuses a falsy ID with "No vertex ID was specified.",
+        # which used to turn has_node(vertex_id=0) into a failure.
+        mock_gc.return_value = self.mock_conn
+
+        async def get_vertices_by_id(vertex_type, vertex_ids):
+            if not vertex_ids:
+                raise TigerGraphException("No vertex ID was specified.", None)
+            return [{"v_id": str(vertex_ids)}]
+
+        self.mock_conn.getVerticesById.side_effect = get_vertices_by_id
+
+        result = await has_node(vertex_type="Person", vertex_id=0)
+        resp = self.assert_success(result)
+        self.assertIs(resp["data"]["exists"], True)
+        self.mock_conn.getVerticesById.assert_awaited_once_with("Person", "0")
+
+    @patch(PATCH_TARGET)
     async def test_error_601_means_not_exists(self, mock_gc):
         # What TigerGraph actually returns for a vertex ID that isn't there.
         mock_gc.return_value = self.mock_conn
