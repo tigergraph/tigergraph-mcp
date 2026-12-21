@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`add_edges` preserves ID `0`, rejects mixed vertex types and missing IDs, and formats the edge type in suggestions** — vertex ID `0` was previously treated as missing and sent as `None`, mixed source or target vertex types in a single batch were silently written under the first edge's types, missing IDs were passed through without error, and the follow-up suggestion printed a literal `{edge_type}` placeholder.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added
