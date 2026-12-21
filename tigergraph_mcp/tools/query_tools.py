@@ -8,6 +8,7 @@
 """Query operation tools for MCP."""
 
 import json
+import re
 from typing import List, Optional, Dict, Any, Union
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
@@ -907,6 +908,18 @@ async def run_installed_query_async(
         )
 
 
+_CREATE_QUERY_RE = re.compile(
+    r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:DISTRIBUTED\s+)?QUERY\s+([A-Za-z_]\w*)",
+    re.IGNORECASE,
+)
+
+
+def _extract_query_name(query_text: str) -> Optional[str]:
+    """Name from the first ``CREATE [OR REPLACE] [DISTRIBUTED] QUERY <name>``, or None."""
+    match = _CREATE_QUERY_RE.search(query_text)
+    return match.group(1) if match else None
+
+
 async def install_query(
     query_text: str,
     profile: Optional[str] = None,
@@ -918,12 +931,10 @@ async def install_query(
         result = await conn.gsql(query_text)
         result_str = str(result) if result else ""
 
-        # Try to extract query name from query_text
-        query_name = "unknown"
-        if "CREATE QUERY" in query_text.upper():
-            parts = query_text.split("CREATE QUERY", 1)[1].strip().split("(")
-            if parts:
-                query_name = parts[0].strip()
+        # Try to extract query name from query_text. This only labels the
+        # response: the query has already been sent, so a statement we cannot
+        # parse must never turn a successful creation into an error.
+        query_name = _extract_query_name(query_text) or "unknown"
 
         if gsql_has_error(result_str):
             return format_error(
