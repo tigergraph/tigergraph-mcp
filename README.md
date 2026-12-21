@@ -58,6 +58,8 @@ pip install tigergraph-mcp
 which tigergraph-mcp    # note this path; some apps cannot see your shell's PATH
 ```
 
+On Windows, use `where tigergraph-mcp` in Command Prompt or `(Get-Command tigergraph-mcp).Source` in PowerShell instead of `which`. In a JSON config, write each backslash in the path as `\\`, for example `"C:\\Users\\you\\...\\tigergraph-mcp.exe"`.
+
 **2. Add it to your AI client.** Pick one. All three use the same connection settings: replace the host, username, password and graph name with yours. For an API token, a GSQL secret or a Savanna workspace, see [Configuration](#configuration).
 
 <details open>
@@ -93,7 +95,7 @@ Open **Settings → Developer → Edit Config**, which opens `claude_desktop_con
 }
 ```
 
-If Claude Desktop reports that it cannot start the server, use the full path from `which tigergraph-mcp` as the `command`.
+If Claude Desktop reports that it cannot start the server, use the full path from `which tigergraph-mcp` (`where tigergraph-mcp` on Windows) as the `command`.
 
 </details>
 
@@ -118,7 +120,7 @@ Create `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project, t
 }
 ```
 
-If Cursor cannot start the server, use the full path from `which tigergraph-mcp` as the `command`.
+If Cursor cannot start the server, use the full path from `which tigergraph-mcp` (`where tigergraph-mcp` on Windows) as the `command`.
 
 </details>
 
