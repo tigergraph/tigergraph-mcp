@@ -54,7 +54,7 @@
     "tg_allowed_tools": {
       "type": "string",
       "title": "Tools to offer",
-      "description": "Narrow the 69 tools this server offers, so the agent carries less context on every request. Accepts categories (schema, data, query, vector, loading, utility, discovery), read-only, destructive, or tool names. Leave empty to offer all of them."
+      "description": "Narrow the tools this server offers, so the agent carries less context on every request. Accepts categories (schema, data, query, vector, loading, utility, discovery), read-only, destructive, or tool names. Leave empty to offer all of them."
     }
   }
 }

@@ -297,7 +297,7 @@ run_installed_query_tool = Tool(
 install_query_tool = Tool(
     name=TigerGraphToolName.INSTALL_QUERY,
     description=(
-        "Install a GSQL query on a TigerGraph graph, compiling it for faster repeated execution.\n\n"
+        "Create a GSQL query on a TigerGraph graph. The query must then be installed with 'install_queries' before 'run_installed_query' can run it.\n\n"
         
         "**Use When:**\n"
         "  • You have a query you'll run multiple times\n"
@@ -314,16 +314,17 @@ install_query_tool = Tool(
         
         "**Common Workflow:**\n"
         "1. Write and test query with 'run_query' first\n"
-        "2. Once working, install with 'install_query'\n"
-        "3. Run with 'run_installed_query' (faster)\n\n"
+        "2. Once working, create it with 'install_query'\n"
+        "3. Install it with 'install_queries' and wait for 'get_query_install_status'\n"
+        "4. Run with 'run_installed_query' (faster)\n\n"
         
         "**Tips:**\n"
         "  • Query text should start with 'CREATE QUERY'\n"
-        "  • Installation compiles the query for better performance\n"
+        "  • Installing compiles the query for better performance\n"
         "  • Can define parameters in query signature\n"
         "  • Use 'show_query' to view installed query text\n\n"
         
-        "**Related Tools:** run_installed_query, drop_query, show_query"
+        "**Related Tools:** install_queries, run_installed_query, drop_query, show_query"
     ),
     inputSchema=InstallQueryToolInput.model_json_schema(),
 )
@@ -955,13 +956,13 @@ async def install_query(
 
         return format_success(
             operation="install_query",
-            summary="Success: Query installed successfully",
+            summary="Success: Query created. Install it with install_queries before running it",
             data={
                 "result": result_str,
                 "query_name": query_name if query_name != "unknown" else None,
             },
             suggestions=[
-                f"Run the query: run_installed_query(query_name='{query_name}')" if query_name != "unknown" else "Run your query: run_installed_query(...)",
+                f"Install the query: install_queries(query_names=['{query_name}'])" if query_name != "unknown" else "Install your query: install_queries(query_names=[...])",
                 "List all queries: show_graph_details()",
                 "Tip: Installed queries are compiled and much faster than interpreted",
             ],
