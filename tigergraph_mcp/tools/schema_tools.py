@@ -1218,6 +1218,7 @@ async def validate_schema_names(
             })
         all_type_names.add(ename.upper())
 
+        attr_names: set = set()
         for attr in etype.get("attributes", []):
             aname = attr.get("name", "")
             if not aname:
@@ -1229,6 +1230,14 @@ async def validate_schema_names(
                     "name": aname,
                     "message": f"Attribute '{aname}' on edge '{ename}' is a GSQL reserved keyword",
                 })
+            if aname.upper() in attr_names:
+                problems.append({
+                    "type": "duplicate_name",
+                    "location": f"edge_type.{ename}.attribute",
+                    "name": aname,
+                    "message": f"Duplicate attribute name '{aname}' in edge type '{ename}'",
+                })
+            attr_names.add(aname.upper())
 
     if problems:
         return format_success(
