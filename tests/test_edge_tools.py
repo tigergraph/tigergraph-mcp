@@ -146,6 +146,39 @@ class TestGetEdges(MCPToolTestBase):
         resp = self.assert_success(result)
         self.assertEqual(resp["data"]["count"], 1)
 
+    @patch(PATCH_TARGET)
+    async def test_by_source_zero_id(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getEdges.return_value = [
+            {"e_type": "FOLLOWS", "from_id": "0", "to_id": "1"},
+        ]
+
+        result = await get_edges(
+            source_vertex_type="Person",
+            source_vertex_id=0,
+            edge_type="FOLLOWS",
+        )
+        resp = self.assert_success(result)
+        self.assertEqual(resp["data"]["count"], 1)
+        self.mock_conn.getEdges.assert_awaited_once_with(
+            "Person", "0", "FOLLOWS", limit=None
+        )
+        self.mock_conn.getEdgesByType.assert_not_awaited()
+
+    @patch(PATCH_TARGET)
+    async def test_by_source_zero_id_error_context(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getEdges.side_effect = RuntimeError("boom")
+
+        result = await get_edges(
+            source_vertex_type="Person",
+            source_vertex_id=0,
+            edge_type="FOLLOWS",
+        )
+        resp = self.assert_error(result)
+        self.assertIn("boom", resp["error"])
+        self.assertIn("0", result[0].text)
+
 
 class TestDeleteEdge(MCPToolTestBase):
 

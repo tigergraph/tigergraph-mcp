@@ -503,7 +503,7 @@ async def get_edges(
     """Get multiple edges from the graph."""
     try:
         conn = get_connection(profile=profile, graph_name=graph_name)
-        if source_vertex_id and source_vertex_type:
+        if source_vertex_id is not None and source_vertex_id != "" and source_vertex_type:
             result = await conn.getEdges(source_vertex_type, str(source_vertex_id), edge_type, limit=limit)
         else:
             # Get all edges of a type or all types
@@ -535,7 +535,7 @@ async def get_edges(
             error=e,
             context={
                 "source_vertex_type": source_vertex_type,
-                "source_vertex_id": str(source_vertex_id) if source_vertex_id else None,
+                "source_vertex_id": str(source_vertex_id) if source_vertex_id is not None else None,
                 "edge_type": edge_type,
                 "limit": limit,
                 "graph_name": graph_name or "default"
