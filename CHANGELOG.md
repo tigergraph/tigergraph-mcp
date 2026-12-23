@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Authentication guide** — [`docs/authentication.md`](docs/authentication.md) explains the four ways to sign in (username and password, GSQL secret, API token, JWT), how to get each, the order they take precedence in, and which to use for a local install, TigerGraph Savanna, or a shared HTTP server.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added

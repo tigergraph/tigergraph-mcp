@@ -264,9 +264,11 @@ TG_GRAPHNAME=MyGraph
 TG_API_TOKEN=your_api_token_here
 ```
 
-When `TG_API_TOKEN` (or `TG_JWT_TOKEN`) is set, the server uses token-based authentication (`Authorization: Bearer <token>`) and ignores username/password. You can obtain a token via `pyTigerGraph`'s `getToken()` method or by directly calling TigerGraph's token generation endpoint.
+When `TG_API_TOKEN` (or `TG_JWT_TOKEN`) is set, the server uses token-based authentication (`Authorization: Bearer <token>`) and ignores username/password.
 
 When only username/password are provided and the TigerGraph instance requires a token for RESTPP endpoints, pyTigerGraph auto-mints one on the first 401 response and transparently retries the request — no manual token setup needed.
+
+For what each credential is, how to get one, which wins when several are set, and which to use for a local install, TigerGraph Savanna or a shared HTTP server, see the [authentication guide](docs/authentication.md).
 
 The server loads the `.env` file automatically. Environment variables take precedence over `.env` values.
 
