@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Discovery tools report errors as errors** — `get_workflow` and `get_tool_info` returned an unknown workflow or tool as a success; they now return an error. `get_tool_info` no longer lists tools the server is configured not to serve in `related_tools` and `common_next_steps`, and `get_workflow` marks steps that use such tools with `available: false`. A `discover_tools` search with no matches stays a success with an empty list, without the "Error:" wording.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added
