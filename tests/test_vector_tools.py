@@ -214,6 +214,17 @@ class TestUpsertVectors(MCPToolTestBase):
         self.assertEqual(resp["data"]["success_count"], 1)
         self.assertEqual(resp["data"]["failed_count"], 1)
 
+    @patch(PATCH_TARGET)
+    async def test_empty_list_is_an_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        result = await upsert_vectors(
+            vertex_type="Person", vector_attribute="emb", vectors=[]
+        )
+        resp = self.assert_error(result)
+        self.assertIn("cannot be empty", str(resp))
+        self.mock_conn.upsertVertex.assert_not_called()
+
 
 class TestSearchTopKSimilarity(MCPToolTestBase):
 

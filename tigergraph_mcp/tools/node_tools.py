@@ -292,6 +292,9 @@ async def add_nodes(
     """Add multiple nodes to the graph with progress tracking."""
     
     try:
+        if not vertices:
+            raise ValueError("Vertices list cannot be empty")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
         
         # Convert vertices list to format expected by upsertVertices
