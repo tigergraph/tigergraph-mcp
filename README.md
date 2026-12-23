@@ -631,7 +631,7 @@ when credentials arrive as headers.
 
 ### Serving a Subset of the Tools
 
-All 69 tools are offered by default. An agent carries every tool it is given on **every**
+All 79 tools are offered by default. An agent carries every tool it is given on **every**
 request, so a deployment that only needs some of them can say so:
 
 ```bash
@@ -666,9 +666,9 @@ Roughly what each choice costs an agent:
 
 | Served | Tools | ~Tokens |
 |---|---|---|
-| everything | 69 | 29,100 |
-| `read-only` | 37 | 12,400 |
-| `schema,query` | 21 | 9,100 |
+| everything | 79 | 33,100 |
+| `read-only` | 44 | 15,000 |
+| `schema,query` | 30 | 12,800 |
 
 Note that `discovery` and `utility` are not added automatically. If you narrow by category,
 include them where the agent needs to discover tools or route calls by profile:
@@ -714,9 +714,10 @@ something silently or ask first:
 ```
 
 These reach the client, not the model, so they cost nothing in context. `read-only` and
-`destructive` selectors resolve from the same classification. Tools that execute
-caller-supplied query text — `gsql`, `run_query`, `run_installed_query` — are marked
-destructive, because what they do depends on the text they are given.
+`destructive` selectors resolve from the same classification. Tools that run GSQL or
+queries — `gsql`, `run_query`, `run_installed_query`, `run_installed_query_async` — are
+marked destructive, because a query can change data. `abort_query` is marked destructive
+too: it stops queries, possibly other users'.
 
 ### Logging Tool Calls
 
@@ -1046,10 +1047,15 @@ asyncio.run(main())
 ### Query Operations
 - `tigergraph__run_query` — Run an interpreted query
 - `tigergraph__run_installed_query` — Run an installed query
+- `tigergraph__run_installed_query_async` — Start an installed query in the background and return its request ID
 - `tigergraph__install_query` / `tigergraph__drop_query`
 - `tigergraph__show_query` / `tigergraph__get_query_metadata` / `tigergraph__is_query_installed`
 - `tigergraph__update_query_description` / `tigergraph__get_query_description` — Set or read query and per-parameter descriptions (TigerGraph 4.0+)
 - `tigergraph__get_neighbors`
+- `tigergraph__get_running_queries` / `tigergraph__abort_query` — List the queries running on a graph, and abort them by request ID
+- `tigergraph__get_query_status` / `tigergraph__get_query_result` — Follow a query started with `run_installed_query_async` and fetch its result
+- `tigergraph__install_queries` / `tigergraph__get_query_install_status` — Install existing queries in the background (TigerGraph 4.1+)
+- `tigergraph__find_shortest_path` / `tigergraph__find_all_paths` — Paths between vertices, with optional vertex and edge filters
 
 ### Loading Job Operations
 - `tigergraph__create_loading_job` — from files, or from a `data_source` + `query` pair to load the result of a SQL query against a warehouse
@@ -1060,6 +1066,7 @@ asyncio.run(main())
 ### Statistics Operations
 - `tigergraph__get_vertex_count` / `tigergraph__get_edge_count`
 - `tigergraph__get_node_degree`
+- `tigergraph__get_server_info` — Whether the server is reachable, and its version
 
 ### GSQL Operations
 - `tigergraph__gsql` — Execute raw GSQL
