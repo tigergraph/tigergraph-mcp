@@ -455,20 +455,15 @@ async def discover_tools(
     limit: int = 5,
 ) -> List[TextContent]:
     """Discover relevant tools based on task description."""
-    
-    # Extract keywords from task description
-    task_lower = task_description.lower()
-    keywords = task_lower.split()
-    
-    # Only tools this server will actually run: recommending one it refuses
-    # sends the agent down a dead end.
     from .. import tool_filter
 
+    # A tool the deployment withheld is never recommended, not even as a
+    # related tool: the server would refuse to run it.
     served = tool_filter.served_names()
 
-    # Search for matching tools
+    # Search for matching tools, best match first
     matching_tools = [
-        tool for tool in search_tools_by_keywords(keywords) if tool in served
+        t for t in search_tools_by_keywords(task_description.split()) if t in served
     ]
     
     # Filter by category if specified
