@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`upsert_vectors` reports an error when all vectors fail** — when every vector upsert failed, `upsert_vectors` returned a success response with `"Partial success: 0/N vectors upserted"` instead of an error response.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added

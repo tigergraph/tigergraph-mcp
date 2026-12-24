@@ -641,8 +641,23 @@ async def upsert_vectors(
                 failed_ids.append((vec_data.get("vertex_id", "unknown"), str(e)))
 
         if failed_ids:
+            failed_details = [{"vertex_id": vid, "error": err} for vid, err in failed_ids]
+            if success_count == 0:
+                return format_error(
+                    operation="upsert_vectors",
+                    error=Exception(f"All {len(failed_ids)} vector upserts failed"),
+                    context={
+                        "vertex_type": vertex_type,
+                        "vector_attribute": vector_attribute,
+                        "success_count": 0,
+                        "failed_count": len(failed_ids),
+                        "failed": failed_details,
+                        "graph_name": conn.graphname,
+                    },
+                )
             summary = f"Partial success: {success_count}/{len(vectors)} vectors upserted"
         else:
+            failed_details = None
             summary = f"Successfully upserted {success_count} vectors for '{vertex_type}'"
 
         return format_success(
@@ -654,7 +669,7 @@ async def upsert_vectors(
                 "dimensions": dimensions,
                 "success_count": success_count,
                 "failed_count": len(failed_ids),
-                "failed": [{"vertex_id": vid, "error": err} for vid, err in failed_ids] if failed_ids else None,
+                "failed": failed_details,
             },
             suggestions=[
                 f"Check index status: get_vector_index_status(vertex_type='{vertex_type}', vector_name='{vector_attribute}')",
