@@ -20,6 +20,7 @@ from ..tool_names import TigerGraphToolName
 from ..connection_manager import get_connection
 from ..response_formatter import format_success, format_error, format_list_response
 from ..tool_metadata import TOOL_METADATA
+from .gsql_text import positive_int
 from pyTigerGraph.common.exception import TigerGraphException
 
 
@@ -851,13 +852,26 @@ async def has_node(
 ) -> List[TextContent]:
     """Check if a node exists in the graph."""
     try:
+        # Checked here because str(None) would look up a vertex named "None".
+        if vertex_id is None or vertex_id == "":
+            raise ValueError("vertex_id is required")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
-        
-        # Use getVerticesById for existence check
-        result = await conn.getVerticesById(vertex_type, vertex_id)
-        
-        exists = result and len(result) > 0
-        
+
+        try:
+            # As a string, so an integer ID 0 isn't taken by pyTigerGraph for
+            # "no ID given".
+            result = await conn.getVerticesById(vertex_type, str(vertex_id))
+        except TigerGraphException as e:
+            # TigerGraph answers a lookup of a missing vertex with error 601
+            # ("not a valid vertex id") rather than an empty list. That is the
+            # answer to the question, not a failure; anything else still is.
+            if str(e.code) != "601":
+                raise
+            result = []
+
+        exists = bool(result)
+
         return format_success(
             operation="has_node",
             summary=f"Vertex '{vertex_id}' of type '{vertex_type}' {'exists' if exists else 'does not exist'}",
@@ -952,24 +966,26 @@ async def get_node_edges(
 ) -> List[TextContent]:
     """Get all edges connected to a specific node."""
     try:
+        if limit is not None:
+            limit = positive_int(limit, "limit")
+
         conn = get_connection(profile=profile, graph_name=graph_name)
-        
-        # Get outgoing edges from this vertex
+
+        # Let TigerGraph apply the limit, so a vertex with many edges isn't
+        # fetched in full just to be cut down here.
         edges = await conn.getEdges(
             sourceVertexType=vertex_type,
             sourceVertexId=str(vertex_id),
-            edgeType=edge_type
+            edgeType=edge_type,
+            limit=limit,
         )
-        
+
         # Handle result format
         if edges is None:
             edges = []
         elif not isinstance(edges, list):
             edges = [edges]
-        
-        # Apply limit
-        edges = edges[:limit] if limit and len(edges) > limit else edges
-        
+
         count = len(edges)
         edge_desc = f" of type '{edge_type}'" if edge_type else " (all types)"
         

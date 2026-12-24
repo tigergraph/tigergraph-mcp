@@ -8,7 +8,7 @@
 """Statistics tools for MCP."""
 
 import re
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 from mcp.types import Tool, TextContent
 
@@ -49,7 +49,7 @@ class GetNodeDegreeToolInput(BaseModel):
     vertex_type: str = Field(..., description="Type of the vertex.")
     vertex_id: str = Field(..., description="ID of the vertex.")
     edge_type: Optional[str] = Field(None, description="Type of edges to count. If not provided, counts all edge types.")
-    direction: Optional[str] = Field("both", description="Direction of edges: 'outgoing', 'incoming', or 'both'.")
+    direction: Literal["outgoing", "incoming", "both"] = Field("both", description="Direction of edges: 'outgoing', 'incoming', or 'both'.")
 
 
 get_server_info_tool = Tool(
@@ -224,6 +224,16 @@ async def get_node_degree(
 ) -> List[TextContent]:
     """Get the degree (number of connected edges) of a node."""
     try:
+        # The schema used to allow null here, so keep treating it as the default.
+        if direction is None:
+            direction = "both"
+        # Checked here as well as in the schema: not every client validates
+        # arguments, and an unknown value would otherwise run the "both" query.
+        if direction not in ("outgoing", "incoming", "both"):
+            raise ValueError(
+                f"Invalid direction '{direction}': must be 'outgoing', 'incoming', or 'both'."
+            )
+
         conn = get_connection(profile=profile, graph_name=graph_name)
 
         # Values go in as escaped literals and type names are validated, so
