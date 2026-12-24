@@ -214,6 +214,33 @@ class TestUpsertVectors(MCPToolTestBase):
         self.assertEqual(resp["data"]["success_count"], 1)
         self.assertEqual(resp["data"]["failed_count"], 1)
 
+    @patch(PATCH_TARGET)
+    async def test_all_failed(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.upsertVertex.side_effect = [
+            RuntimeError("upsert failed"),
+            ValueError("bad vector"),
+        ]
+
+        vectors = [
+            {"vertex_id": "v1", "vector": [0.1, 0.2]},
+            {"vertex_id": "v2", "vector": [0.3, 0.4]},
+        ]
+        result = await upsert_vectors(
+            vertex_type="Doc", vector_attribute="emb", vectors=vectors
+        )
+        resp = self.assert_error(result)
+        self.assertEqual(resp["operation"], "upsert_vectors")
+        self.assertEqual(resp["metadata"]["success_count"], 0)
+        self.assertEqual(resp["metadata"]["failed_count"], 2)
+        self.assertEqual(
+            resp["metadata"]["failed"],
+            [
+                {"vertex_id": "v1", "error": "upsert failed"},
+                {"vertex_id": "v2", "error": "bad vector"},
+            ],
+        )
+
 
 class TestSearchTopKSimilarity(MCPToolTestBase):
 
