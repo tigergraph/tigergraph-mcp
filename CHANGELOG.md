@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`create_loading_job` loads each column into the attribute it is mapped to** — `attribute_mappings` names the attribute for each column, but the names were ignored and the values were written in the order the mapping listed them. GSQL assigns `VALUES` by position, so for `Person (id, name, age)` the mapping `{"id": 0, "age": 1, "name": 2}` loaded ages into `name` and names into `age`, and the job still reported success. The tool now reads the graph's schema and places each value by attribute name. An attribute left out of a mapping is not loaded (`_`), including the attributes of an edge mapped with no `attribute_mappings`. An unknown attribute name, or a mapping without a vertex's primary key or an edge's discriminator, is reported before the job is created.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added
