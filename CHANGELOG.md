@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`has_node` reports a missing vertex as `exists: false`** — TigerGraph answers a lookup of an ID that isn't there with error 601, which the tool passed on as a failure, so an agent couldn't tell "doesn't exist" from "something broke". Other errors are still reported as errors, and `exists` is now always `true` or `false`, including for an integer ID `0`, which pyTigerGraph used to refuse as "no ID given".
+- **`get_node_degree` rejects an unknown `direction`** — anything other than `outgoing`, `incoming` or `both` is refused before a query runs. A typo such as `out` used to run the `both` query and return an unrelated GSQL error or wrong counts. Leaving `direction` null still counts both directions, and the total now includes outgoing edges too.
+- **`get_node_edges` passes `limit` to TigerGraph** — the limit is applied by the server instead of fetching every edge and slicing the list. It must be a positive integer, or null for no limit. `limit=-1` used to drop the vertex's last edge, and `limit=0` used to return every edge; both are now rejected.
+
+## [1.0.5] - 2026-12-21
+
 ### Added
 
-- **Install in Codex and GitHub Copilot CLI** — the plugin now also has an [Agent Plugins](https://agent-plugins.org) manifest (`plugin.json` and `mcp.json` at the plugin root), which these agents load. They read the connection details from a `.env` file rather than prompting for them.
+- **List and abort running queries** — `get_running_queries` lists the queries running on a graph with their request IDs, and `abort_query` stops them by request ID. A query that ran too long could previously only be bounded in advance, with `timeout_ms`. `abort_query` needs at least one request ID, or `"all"` to stop every query on the graph, and is marked destructive so clients ask before running it. On TigerGraph 4.1 and 4.2, both tools reach only the queries on the node that receives the request.
+- **Run installed queries in the background** — `run_installed_query_async` starts an installed query and returns its request ID at once instead of waiting for the result. It takes the same arguments as `run_installed_query`. `get_query_status` reports whether the query is still running, and `get_query_result` fetches its result. Before, an agent waited on a long query and could not stop or check it.
+- **Install queries in the background** — `install_queries` installs queries that already exist on the graph without waiting, and `get_query_install_status` reports progress. Requires TigerGraph 4.1 or later.
+- **Path finding** — `find_shortest_path` and `find_all_paths` find how vertices are connected, with optional conditions on the vertices and edges a path may use. Before, this needed a hand-written query.
+- **Server version and health** — `get_server_info` reports whether the server is reachable and which version it runs.
+- **`delete_edge` can delete by condition** — a new `where` argument deletes only the edges whose attributes match, and with it the target ID may be left out to match edges to any target of that type. A condition is written without spaces, such as `amount>100`. Conditions containing `&`, `#`, `+` or `%` are not supported yet.
+- **`get_vertex_count` can count the latest data** — a new `realtime` argument skips the count cached for up to 30 seconds.
+- **Install in Codex and GitHub Copilot CLI** — the plugin can now be installed in these agents. They read the connection details from a `.env` file rather than prompting for them.
 
 ### Changed
 
@@ -17,9 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`has_node` reports a missing vertex as `exists: false`** — TigerGraph answers a lookup of an ID that isn't there with error 601, which the tool passed on as a failure, so an agent couldn't tell "doesn't exist" from "something broke". Other errors are still reported as errors, and `exists` is now always `true` or `false`, including for an integer ID `0`, which pyTigerGraph used to refuse as "no ID given".
-- **`get_node_degree` rejects an unknown `direction`** — anything other than `outgoing`, `incoming` or `both` is refused before a query runs. A typo such as `out` used to run the `both` query and return an unrelated GSQL error or wrong counts. Leaving `direction` null still counts both directions, and the total now includes outgoing edges too.
-- **`get_node_edges` passes `limit` to TigerGraph** — the limit is applied by the server instead of fetching every edge and slicing the list. It must be a positive integer, or null for no limit. `limit=-1` used to drop the vertex's last edge, and `limit=0` used to return every edge; both are now rejected.
+- **`install_query` creates the query and reports GSQL errors** — a statement that did not start with `USE GRAPH`, such as the tool's own example, returned "Query installed successfully" while TigerGraph rejected it, and a query with type or syntax errors was also reported as created. A statement written as `create query` in lower case, or as `CREATE OR REPLACE QUERY` or `CREATE DISTRIBUTED QUERY`, returned `list index out of range`. The query is now created in the graph its `FOR GRAPH` clause names, or else in the connection's graph, and GSQL errors are reported as failures. Its description and its success message now say that it creates the query and that `install_queries` installs it.
+- **`generate_gsql` works again** — it failed on every call with `Failed to generate GSQL query due to: '@@seeds'`.
+- **`discover_tools` recommends the tools that fit the task** — common words such as "a" or "the" matched nearly every tool, and results came back in a fixed order rather than by relevance. A task like "cancel a slow running query" returned schema and node tools. Results now fit the task and come back best match first. Tools the server is configured not to serve are no longer recommended.
+- **Failed tool calls are flagged as errors** — a tool that failed returned its error message as an ordinary result, so a client or agent that checks the MCP `isError` flag treated the call as a success. Failures now set the flag, under both the 1.x and 2.x MCP SDKs. The message text is unchanged.
+
+### Security
+
+- **`fetch_vector` escapes vertex IDs** — a vertex ID containing a double quote broke the generated query, and text after the quote was run as GSQL. IDs are now escaped. `fetch_vector` and `search_top_k_similarity` also reject vertex type and attribute names that are not valid identifiers, and `search_top_k_similarity` rejects an `ef` that is not a positive integer, before anything runs.
 
 ## [1.0.4] - 2026-09-28
 
