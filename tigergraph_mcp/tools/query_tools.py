@@ -1241,7 +1241,7 @@ async def get_neighbors(
             target_pattern = f"{gsql_identifier(target_vertex_type, 'target_vertex_type')}:t"
         else:
             target_pattern = "ANY:t"
-        limit_clause = f"LIMIT {positive_int(limit, 'limit')}" if limit else ""
+        limit_clause = f"LIMIT {positive_int(limit, 'limit')}" if limit is not None else ""
 
         query = f"""
         INTERPRET QUERY () FOR GRAPH {conn.graphname} {{

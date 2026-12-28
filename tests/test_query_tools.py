@@ -471,6 +471,7 @@ class TestGetNeighbors(MCPToolTestBase):
             {"vertex_type": "Person", "edge_type": "FOLLOWS):e) - ANY:t; //"},
             {"vertex_type": "Person", "target_vertex_type": "Product:t"},
             {"vertex_type": "Person", "limit": "5; PRINT 1"},
+            {"vertex_type": "Person", "limit": 0},
         ):
             result = await get_neighbors(vertex_id="u1", **kwargs)
             self.assert_error(result)
