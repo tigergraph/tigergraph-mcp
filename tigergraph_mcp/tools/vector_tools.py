@@ -735,7 +735,7 @@ async def search_top_k_similarity(
         query_name = f"_vec_search_{uuid.uuid4().hex[:8]}"
 
         optional_params = "distance_map: @@distances"
-        if ef:
+        if ef is not None:
             optional_params += f", ef: {positive_int(ef, 'ef')}"
 
         print_clause = "PRINT v WITH VECTOR;" if return_vectors else "PRINT v;"
