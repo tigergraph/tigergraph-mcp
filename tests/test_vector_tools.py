@@ -223,7 +223,8 @@ class TestSearchTopKSimilarity(MCPToolTestBase):
         self.mock_conn.gsql.return_value = ""
         for kwargs in ({"vertex_type": "Person}, x", "vector_attribute": "emb"},
                        {"vertex_type": "Person", "vector_attribute": "emb}"},
-                       {"vertex_type": "Person", "vector_attribute": "emb", "ef": "1}); DROP"}):
+                       {"vertex_type": "Person", "vector_attribute": "emb", "ef": "1}); DROP"},
+                       {"vertex_type": "Person", "vector_attribute": "emb", "ef": 0}):
             with self.subTest(**kwargs):
                 self.assert_error(await search_top_k_similarity(query_vector=[0.1], top_k=1, **kwargs))
         self.mock_conn.runInstalledQuery.assert_not_called()
