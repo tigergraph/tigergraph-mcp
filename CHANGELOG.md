@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`generate_cypher` resolves the default graph name** — when `graph_name` is omitted, `generate_cypher` now uses `conn.graphname` (and omits the `USE GRAPH` header if no graph name is available) instead of emitting invalid `USE GRAPH None`.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added
