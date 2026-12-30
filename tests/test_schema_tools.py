@@ -320,6 +320,22 @@ class TestShowGraphDetails(MCPToolTestBase):
         self.assertEqual(resp["data"]["detail_type"], "query")
 
     @patch(PATCH_TARGET)
+    async def test_invalid_detail_type_rejected(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        result = await show_graph_details(detail_type="invalid")
+        self.assert_error(result)
+        self.mock_conn.gsql.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_empty_detail_type_rejected(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        result = await show_graph_details(detail_type="")
+        self.assert_error(result)
+        self.mock_conn.gsql.assert_not_called()
+
+    @patch(PATCH_TARGET)
     async def test_exception(self, mock_gc):
         mock_gc.return_value = self.mock_conn
         self.mock_conn.gsql.side_effect = Exception("timeout")
