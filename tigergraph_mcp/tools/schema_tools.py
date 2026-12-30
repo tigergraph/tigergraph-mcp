@@ -906,10 +906,20 @@ async def show_graph_details(
                      If omitted, runs ``LS`` to show everything.
     """
     try:
+        if detail_type is not None and detail_type not in _DETAIL_TYPE_COMMANDS:
+            valid = ", ".join(_DETAIL_TYPE_COMMANDS)
+            return format_error(
+                operation="show_graph_details",
+                error=ValueError(
+                    f"Invalid detail_type '{detail_type}'. Must be one of: {valid}"
+                ),
+                context={"graph_name": graph_name or "default", "detail_type": detail_type},
+            )
+
         conn = get_connection(profile=profile, graph_name=graph_name)
         gname = conn.graphname
 
-        if detail_type and detail_type in _DETAIL_TYPE_COMMANDS:
+        if detail_type is not None:
             gsql_cmd = f"USE GRAPH {gname}\n{_DETAIL_TYPE_COMMANDS[detail_type]}"
             label = detail_type
         else:
