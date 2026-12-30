@@ -513,9 +513,11 @@ async def generate_cypher(
             )]
         
         # Get schema for the graph
+        resolved_graph_name = graph_name
         schema_section = "## Graph Schema\n\nNo schema information available. Generate a generic Cypher query based on the request."
         try:
             conn = get_connection(profile=profile, graph_name=graph_name)
+            resolved_graph_name = graph_name or getattr(conn, "graphname", None)
             schema = await conn.getSchema()
             if schema:
                 schema_section = f"## Graph Schema\n\n{schema}"
@@ -547,7 +549,10 @@ async def generate_cypher(
         cypher_query = cypher_query.strip()
         
         # Wrap in TigerGraph's INTERPRET OPENCYPHER QUERY format
-        wrapped_query = f"USE GRAPH {graph_name}\nINTERPRET OPENCYPHER QUERY () {{\n{cypher_query}\n}}"
+        if resolved_graph_name:
+            wrapped_query = f"USE GRAPH {resolved_graph_name}\nINTERPRET OPENCYPHER QUERY () {{\n{cypher_query}\n}}"
+        else:
+            wrapped_query = f"INTERPRET OPENCYPHER QUERY () {{\n{cypher_query}\n}}"
         
         message = (
             f"Success: Generated openCypher query (using {provider}:{model}):\n\n"

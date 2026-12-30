@@ -8,6 +8,7 @@ from tests.mcp import MCPToolTestBase
 from tigergraph_mcp.tools.gsql_tools import (
     CYPHER_GENERATION_PROMPT,
     GSQL_GENERATION_PROMPT,
+    generate_cypher,
     generate_gsql,
     get_llm_config,
     gsql,
@@ -163,3 +164,40 @@ class TestGenerateGsql(MCPToolTestBase):
         system_prompt = llm.invoke.call_args[0][0][0].content
         self.assertIn("Person", system_prompt)
         self.assertIn("seed = {@@seeds};", system_prompt)
+
+
+class TestGenerateCypher(MCPToolTestBase):
+
+    @patch.dict(os.environ, {"LLM_MODEL": "openai:gpt-4o"})
+    @patch(PATCH_TARGET)
+    async def test_uses_connection_graphname_when_omitted(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.graphname = "MyGraph"
+        self.mock_conn.getSchema.return_value = {"VertexTypes": []}
+
+        llm = MagicMock()
+        llm.invoke.return_value = MagicMock(content="MATCH (n) RETURN n LIMIT 5")
+
+        with patch("langchain.chat_models.init_chat_model", return_value=llm):
+            result = await generate_cypher(query_description="list 5 nodes")
+
+        text = result[0].text
+        self.assertTrue(text.startswith("Success:"), text)
+        self.assertIn("USE GRAPH MyGraph\nINTERPRET OPENCYPHER QUERY", text)
+        self.assertNotIn("USE GRAPH None", text)
+
+    @patch.dict(os.environ, {"LLM_MODEL": "openai:gpt-4o"})
+    @patch(PATCH_TARGET)
+    async def test_omits_use_graph_when_graphname_unavailable(self, mock_gc):
+        mock_gc.side_effect = Exception("no default connection")
+
+        llm = MagicMock()
+        llm.invoke.return_value = MagicMock(content="MATCH (n) RETURN n LIMIT 5")
+
+        with patch("langchain.chat_models.init_chat_model", return_value=llm):
+            result = await generate_cypher(query_description="list 5 nodes")
+
+        text = result[0].text
+        self.assertTrue(text.startswith("Success:"), text)
+        self.assertNotIn("USE GRAPH None", text)
+        self.assertIn("INTERPRET OPENCYPHER QUERY () {", text)
