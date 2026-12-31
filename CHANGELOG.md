@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **`add_edge` metadata example uses the real parameter names** — `get_tool_info("tigergraph__add_edge")` returned `from_vertex_type` / `from_vertex_id` / `to_vertex_type` / `to_vertex_id` instead of `source_vertex_type` / `source_vertex_id` / `target_vertex_type` / `target_vertex_id`, causing calls copied from the example to fail.
+
 ## [1.0.5] - 2026-12-21
 
 ### Added
