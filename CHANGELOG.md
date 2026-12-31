@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Vector file imports now reject missing files and empty loading results.** CSV and JSON vector loaders return an error response before creating a loading job for a missing local file, and do not report success when the job returns no result.
 - **`install_query` creates the query and reports GSQL errors** — a statement that did not start with `USE GRAPH`, such as the tool's own example, returned "Query installed successfully" while TigerGraph rejected it, and a query with type or syntax errors was also reported as created. A statement written as `create query` in lower case, or as `CREATE OR REPLACE QUERY` or `CREATE DISTRIBUTED QUERY`, returned `list index out of range`. The query is now created in the graph its `FOR GRAPH` clause names, or else in the connection's graph, and GSQL errors are reported as failures. Its description and its success message now say that it creates the query and that `install_queries` installs it.
 - **`generate_gsql` works again** — it failed on every call with `Failed to generate GSQL query due to: '@@seeds'`.
 - **`discover_tools` recommends the tools that fit the task** — common words such as "a" or "the" matched nearly every tool, and results came back in a fixed order rather than by relevance. A task like "cancel a slow running query" returned schema and node tools. Results now fit the task and come back best match first. Tools the server is configured not to serve are no longer recommended.
