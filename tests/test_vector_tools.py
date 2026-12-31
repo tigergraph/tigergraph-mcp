@@ -218,6 +218,17 @@ class TestUpsertVectors(MCPToolTestBase):
 class TestSearchTopKSimilarity(MCPToolTestBase):
 
     @patch(PATCH_TARGET)
+    async def test_invalid_names_and_ef_rejected(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = ""
+        for kwargs in ({"vertex_type": "Person}, x", "vector_attribute": "emb"},
+                       {"vertex_type": "Person", "vector_attribute": "emb}"},
+                       {"vertex_type": "Person", "vector_attribute": "emb", "ef": "1}); DROP"}):
+            with self.subTest(**kwargs):
+                self.assert_error(await search_top_k_similarity(query_vector=[0.1], top_k=1, **kwargs))
+        self.mock_conn.runInstalledQuery.assert_not_called()
+
+    @patch(PATCH_TARGET)
     async def test_success_flow(self, mock_gc):
         """Verify create → install → run → drop lifecycle."""
         mock_gc.return_value = self.mock_conn
@@ -290,6 +301,26 @@ class TestSearchTopKSimilarity(MCPToolTestBase):
 
 
 class TestFetchVector(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_ids_are_escaped(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created and installed query"
+        self.mock_conn.runInstalledQuery.return_value = []
+
+        await fetch_vector(vertex_type="Person", vertex_ids=['a"); DROP ALL; ("', 7])
+        text = self.mock_conn.gsql.await_args.args[0]
+        self.assertIn('to_vertex("a\\"); DROP ALL; (\\"", "Person")', text)
+        self.assertIn('to_vertex("7", "Person")', text)
+
+    @patch(PATCH_TARGET)
+    async def test_invalid_input_runs_nothing(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        for kwargs in ({"vertex_type": "Person", "vertex_ids": []},
+                       {"vertex_type": 'Person", "x', "vertex_ids": ["v1"]}):
+            with self.subTest(**kwargs):
+                self.assert_error(await fetch_vector(**kwargs))
+        self.mock_conn.gsql.assert_not_called()
 
     @patch(PATCH_TARGET)
     async def test_success_flow(self, mock_gc):

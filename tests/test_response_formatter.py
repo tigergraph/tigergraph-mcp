@@ -3,11 +3,15 @@
 import json
 import unittest
 
+from mcp.types import CallToolResult
+
 from tigergraph_mcp.response_formatter import (
     format_error,
     format_list_response,
+    format_response,
     format_success,
     gsql_has_error,
+    is_error_content,
 )
 
 
@@ -67,6 +71,28 @@ class TestFormatSuccess(unittest.TestCase):
         self.assertIn("Try this", text)
         self.assertIn("Or that", text)
         self.assertIn("graph_name", text)
+
+
+class TestErrorMarking(unittest.TestCase):
+    """A failed reply must be recognisable without parsing its text."""
+
+    def test_an_error_is_marked(self):
+        self.assertTrue(is_error_content(format_error("op", ValueError("bad"))))
+
+    def test_a_success_is_not_marked(self):
+        self.assertFalse(is_error_content(format_success("op", "done")))
+
+    def test_a_failed_response_is_marked(self):
+        result = format_response(success=False, operation="op", summary="no")
+        self.assertTrue(is_error_content(result))
+
+    def test_the_marker_does_not_reach_the_wire(self):
+        error = CallToolResult(content=format_error("op", ValueError("bad")))
+        plain = CallToolResult(content=format_success("op", "done"))
+        self.assertEqual(
+            set(error.content[0].model_dump(by_alias=True)),
+            set(plain.content[0].model_dump(by_alias=True)),
+        )
 
 
 class TestFormatError(unittest.TestCase):

@@ -455,13 +455,16 @@ async def discover_tools(
     limit: int = 5,
 ) -> List[TextContent]:
     """Discover relevant tools based on task description."""
-    
-    # Extract keywords from task description
-    task_lower = task_description.lower()
-    keywords = task_lower.split()
-    
-    # Search for matching tools
-    matching_tools = search_tools_by_keywords(keywords)
+    from .. import tool_filter
+
+    # A tool the deployment withheld is never recommended, not even as a
+    # related tool: the server would refuse to run it.
+    served = tool_filter.served_names()
+
+    # Search for matching tools, best match first
+    matching_tools = [
+        t for t in search_tools_by_keywords(task_description.split()) if t in served
+    ]
     
     # Filter by category if specified
     if category:
@@ -508,7 +511,7 @@ async def discover_tools(
             "complexity": metadata.complexity,
             "use_cases": metadata.use_cases[:3],  # Limit to top 3 use cases
             "prerequisites": metadata.prerequisites,
-            "related_tools": metadata.related_tools[:3],
+            "related_tools": [t for t in metadata.related_tools if t in served][:3],
             "examples": metadata.examples[:1] if metadata.examples else []
         })
     

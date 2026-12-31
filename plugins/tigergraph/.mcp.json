@@ -3,7 +3,7 @@
     "tigergraph": {
       "command": "uvx",
       "args": [
-        "tigergraph-mcp@1.0.4"
+        "tigergraph-mcp@1.0.5"
       ],
       "env": {
         "TG_HOST": "${user_config.tg_host}",

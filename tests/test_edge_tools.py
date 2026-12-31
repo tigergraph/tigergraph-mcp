@@ -265,5 +265,29 @@ class TestProfilePropagation(MCPToolTestBase):
         mock_gc.assert_called_with(profile="analytics", graph_name="FinGraph")
 
 
+class TestDeleteEdgeWhere(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_where_without_target_id(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.delEdges.return_value = {"TRANSFER": 3}
+
+        resp = self.assert_success(await delete_edge(
+            source_vertex_type="Account", source_vertex_id="a1", edge_type="TRANSFER",
+            target_vertex_type="Account", where="amount>100"))
+        kwargs = self.mock_conn.delEdges.await_args.kwargs
+        self.assertEqual(kwargs["targetVertexId"], "")
+        self.assertEqual(kwargs["where"], "amount>100")
+        self.assertEqual(resp["data"]["deleted_count"], 3)
+
+    @patch(PATCH_TARGET)
+    async def test_target_id_or_where_required(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        resp = self.assert_error(await delete_edge(
+            source_vertex_type="A", source_vertex_id="a1", edge_type="E", target_vertex_type="A"))
+        self.assertIn("target_vertex_id is required", resp["error"])
+        self.mock_conn.delEdges.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

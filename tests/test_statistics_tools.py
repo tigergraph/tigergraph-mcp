@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from tests.mcp import MCPToolTestBase
 from tigergraph_mcp.tools.statistics_tools import (
+    get_server_info,
     get_edge_count,
     get_node_degree,
     get_vertex_count,
@@ -170,6 +171,67 @@ class TestProfilePropagation(MCPToolTestBase):
         self.assert_success(result)
         mock_gc.assert_called_with(profile="analytics", graph_name=None)
 
+
+class TestRealtimeCount(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_realtime_passed_through(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getVertexCount.return_value = 5
+
+        self.assert_success(await get_vertex_count(vertex_type="Person", realtime=True))
+        self.mock_conn.getVertexCount.assert_awaited_once_with("Person", realtime=True)
+
+
+VERSION_COMPONENTS = [
+    {"name": "product", "version": "release_4.2.1_10-14-2025", "hash": "abc", "datetime": "x"},
+    {"name": "gpe", "version": "release_4.2.1_10-14-2025", "hash": "def", "datetime": "x"},
+]
+
+
+class TestServerInfo(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_version_without_health_check(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getVersion.return_value = VERSION_COMPONENTS
+
+        resp = self.assert_success(await get_server_info())
+        self.assertTrue(resp["data"]["reachable"])
+        self.assertEqual(resp["data"]["version"], "4.2.1")
+        self.assertIn("4.2.1", resp["summary"])
+        self.mock_conn.ping.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_unexpected_version_layout_falls_back_to_raw(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        raw = "TigerGraph RESTPP:\n--- Version ---\nproduct release_4.3.0_01-02-2026 hash\n"
+        self.mock_conn.getVersion.side_effect = [IndexError("list index out of range"), raw]
+
+        resp = self.assert_success(await get_server_info())
+        self.assertEqual(resp["data"]["version"], "4.3.0")
+        self.assertEqual(resp["data"]["version_report"], raw)
+        self.mock_conn.ping.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_version_fails_but_server_answers(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getVersion.side_effect = Exception("401 Unauthorized")
+        self.mock_conn.ping.return_value = {"error": False, "message": "pong"}
+
+        resp = self.assert_success(await get_server_info())
+        self.assertTrue(resp["data"]["reachable"])
+        self.assertNotIn("version", resp["data"])
+        self.assertIn("401", resp["data"]["unavailable"][0])
+
+    @patch(PATCH_TARGET)
+    async def test_unreachable(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getVersion.side_effect = Exception("connection refused")
+        self.mock_conn.ping.side_effect = Exception("connection refused")
+
+        resp = self.assert_error(await get_server_info())
+        self.assertIn("not reachable", resp["error"])
 
 if __name__ == "__main__":
     unittest.main()

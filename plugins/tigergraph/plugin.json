@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "tigergraph",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Connect to any TigerGraph deployment — self-managed, on-premise, or a TigerGraph Savanna instance — using your host and credentials. Explore and evolve the graph schema, run GSQL and Cypher, load data from files and warehouses, and search vector embeddings.",
   "author": {
     "name": "TigerGraph Inc.",

@@ -26,7 +26,7 @@ from tigergraph_mcp.connection_manager import (
 )
 from pyTigerGraph.common.exception import TigerGraphException
 
-from tigergraph_mcp.server import MCPServer, serve, _SDK_HAS_DECORATORS
+from tigergraph_mcp.server import MCPServer, serve, _SDK_HAS_DECORATORS, _ToolFailed
 from tigergraph_mcp.tool_names import TigerGraphToolName
 from tigergraph_mcp.tools import get_all_tools
 
@@ -115,6 +115,59 @@ class TestVersion2Adapters(unittest.IsolatedAsyncioTestCase):
         if is_error is None:
             is_error = getattr(result, "isError", None)
         self.assertFalse(is_error)
+
+
+def _is_error(result) -> bool:
+    # Field name differs between SDK generations.
+    is_error = getattr(result, "is_error", None)
+    return getattr(result, "isError", None) if is_error is None else is_error
+
+
+class TestFailedCallsAreFlagged(unittest.IsolatedAsyncioTestCase):
+    """A client that checks the result's error flag must see the failure."""
+
+    async def test_2x_flags_a_failure(self):
+        result = await MCPServer()._on_call_tool(
+            None, CallToolRequestParams(name="tigergraph__no_such_tool", arguments={})
+        )
+        self.assertTrue(_is_error(result))
+        self.assertIn("Unknown tool", result.content[0].text)
+
+    async def test_1x_adapter_raises_the_error_text(self):
+        with self.assertRaises(_ToolFailed) as caught:
+            await MCPServer()._call_tool_v1("tigergraph__no_such_tool", {})
+        self.assertIn("Unknown tool", str(caught.exception))
+
+    async def test_1x_adapter_passes_success_through(self):
+        content = await MCPServer()._call_tool_v1(LOCAL_TOOL, {})
+        self.assertIn("snowflake", content[0].text)
+
+    @unittest.skipUnless(SDK_HAS_DECORATORS, "1.x SDK not installed")
+    async def test_1x_sdk_flags_a_failure(self):
+        from mcp.types import CallToolRequest
+
+        server = MCPServer().server
+        handler = server.request_handlers[CallToolRequest]
+        request = CallToolRequest(
+            method="tools/call",
+            params=CallToolRequestParams(name="tigergraph__no_such_tool", arguments={}),
+        )
+        result = (await handler(request)).root
+        self.assertTrue(_is_error(result))
+        self.assertIn("Unknown tool", result.content[0].text)
+
+    @unittest.skipUnless(SDK_HAS_DECORATORS, "1.x SDK not installed")
+    async def test_1x_sdk_does_not_flag_success(self):
+        from mcp.types import CallToolRequest
+
+        server = MCPServer().server
+        handler = server.request_handlers[CallToolRequest]
+        request = CallToolRequest(
+            method="tools/call",
+            params=CallToolRequestParams(name=LOCAL_TOOL, arguments={}),
+        )
+        result = (await handler(request)).root
+        self.assertFalse(_is_error(result))
 
 
 class TestSessionLookup(unittest.IsolatedAsyncioTestCase):

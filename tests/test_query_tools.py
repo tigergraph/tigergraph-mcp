@@ -3,9 +3,14 @@
 import unittest
 from unittest.mock import patch
 
+from pyTigerGraph.common.exception import TigerGraphException
+
 from tests.mcp import MCPToolTestBase
+from tigergraph_mcp.tool_annotations import DESTRUCTIVE, READ_ONLY
 from tigergraph_mcp.tools.query_tools import (
+    abort_query,
     drop_query,
+    get_running_queries,
     get_neighbors,
     install_query,
     is_query_installed,
@@ -168,6 +173,74 @@ class TestInstallQuery(MCPToolTestBase):
         )
         resp = self.assert_success(result)
         self.assertEqual(resp["data"]["query_name"], "getFriends")
+
+    @patch(PATCH_TARGET)
+    async def test_query_name_in_any_case_or_spacing(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created query q1"
+
+        for text in (
+            "create query q1() for graph G { PRINT 1; }",
+            "CREATE  QUERY q1() FOR GRAPH G { PRINT 1; }",
+            "CREATE QUERY\nq1() FOR GRAPH G { PRINT 1; }",
+            "CREATE OR REPLACE QUERY q1() FOR GRAPH G { PRINT 1; }",
+            "create or replace distributed query q1() for graph G { PRINT 1; }",
+        ):
+            with self.subTest(text=text):
+                resp = self.assert_success(await install_query(query_text=text))
+                self.assertEqual(resp["data"]["query_name"], "q1")
+
+    @patch(PATCH_TARGET)
+    async def test_unparseable_name_does_not_fail_a_created_query(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "OK"
+
+        resp = self.assert_success(await install_query(query_text="INSTALL QUERY ALL"))
+        self.assertIsNone(resp["data"]["query_name"])
+        self.mock_conn.gsql.assert_awaited_once()
+
+    @patch(PATCH_TARGET)
+    async def test_statement_runs_in_its_graph(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.graphname = "Default"
+        self.mock_conn.gsql.return_value = "Successfully created queries: [q1]."
+
+        cases = [
+            # FOR GRAPH names the graph
+            ("CREATE QUERY q1() FOR GRAPH Social { PRINT 1; }", "USE GRAPH Social\n"),
+            ("create query q1() for graph Social { PRINT 1; }", "USE GRAPH Social\n"),
+            # no FOR GRAPH: the connection's graph
+            ("CREATE QUERY q1() { PRINT 1; }", "USE GRAPH Default\n"),
+        ]
+        for text, prefix in cases:
+            with self.subTest(text=text):
+                self.mock_conn.gsql.reset_mock()
+                self.assert_success(await install_query(query_text=text))
+                self.assertEqual(self.mock_conn.gsql.await_args.args[0], prefix + text)
+
+    @patch(PATCH_TARGET)
+    async def test_text_that_selects_a_graph_is_sent_unchanged(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.gsql.return_value = "Successfully created queries: [q1]."
+
+        text = "use graph Social\nCREATE QUERY q1() FOR GRAPH Social { PRINT 1; }"
+        self.assert_success(await install_query(query_text=text))
+        self.assertEqual(self.mock_conn.gsql.await_args.args[0], text)
+
+    @patch(PATCH_TARGET)
+    async def test_gsql_error_output_is_an_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+
+        for output in (
+            "Error: Currently not using any graphs! Please use 'USE GRAPH' command to switch to a graph.",
+            "Using graph 'G'\nSemantic Check Fails: The vertex type Persn does not exist.",
+            "Using graph 'G'\n\nType Check Error in query q1 (TYP-523): line 2, col 47\n"
+            "An undefined variable Nope in current scope\n"
+            "Saved as draft query with type/semantic error: [q1].",
+        ):
+            with self.subTest(output=output):
+                self.mock_conn.gsql.return_value = output
+                self.assert_error(await install_query(query_text="CREATE QUERY q1() FOR GRAPH G { PRINT 1; }"))
 
 
 class TestDropQuery(MCPToolTestBase):
@@ -442,6 +515,109 @@ class TestProfilePropagation(MCPToolTestBase):
             profile="prod",
         )
         mock_gc.assert_called_with(profile="prod", graph_name=None)
+
+
+class TestGetRunningQueries(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_lists_queries(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getRunningQueries.return_value = {
+            "error": False,
+            "message": "",
+            "results": [
+                {"requestid": "1.RESTPP_1_1.1.N", "url": "/query/TestGraph/slow", "elapsedTime": 5000},
+            ],
+        }
+
+        resp = self.assert_success(await get_running_queries())
+        self.assertEqual(resp["data"]["count"], 1)
+        self.assertEqual(resp["data"]["queries"][0]["requestid"], "1.RESTPP_1_1.1.N")
+
+    @patch(PATCH_TARGET)
+    async def test_nothing_running(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getRunningQueries.return_value = {"error": False, "results": []}
+
+        resp = self.assert_success(await get_running_queries())
+        self.assertEqual(resp["data"]["count"], 0)
+
+    @patch(PATCH_TARGET)
+    async def test_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.getRunningQueries.side_effect = TigerGraphException("denied", "REST-10016")
+
+        self.assert_error(await get_running_queries())
+
+
+class TestAbortQuery(MCPToolTestBase):
+
+    @patch(PATCH_TARGET)
+    async def test_one_request_id(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.abortQuery.return_value = {
+            "error": False,
+            "results": [{"aborted_queries": [{"requestid": "1.RESTPP_1_1.1.N"}]}],
+        }
+
+        resp = self.assert_success(await abort_query(request_id="1.RESTPP_1_1.1.N"))
+        self.mock_conn.abortQuery.assert_awaited_once_with(request_id="1.RESTPP_1_1.1.N")
+        result = resp["data"]["results"][0]
+        self.assertEqual(result["request_id"], "1.RESTPP_1_1.1.N")
+        self.assertEqual(result["result"][0]["aborted_queries"][0]["requestid"], "1.RESTPP_1_1.1.N")
+
+    @patch(PATCH_TARGET)
+    async def test_several_request_ids(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.abortQuery.return_value = {"error": False, "results": []}
+
+        # TigerGraph takes one request ID per call, so each is sent on its own.
+        self.assert_success(await abort_query(request_id=["a", "b", "a"]))
+        self.assertEqual(
+            [c.kwargs["request_id"] for c in self.mock_conn.abortQuery.await_args_list],
+            ["a", "b"],
+        )
+
+    @patch(PATCH_TARGET)
+    async def test_partial_failure(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.abortQuery.side_effect = [
+            {"error": False, "results": []},
+            TigerGraphException("denied", "REST-10016"),
+        ]
+
+        resp = self.assert_success(await abort_query(request_id=["a", "b"]))
+        self.assertEqual([r["request_id"] for r in resp["data"]["results"]], ["a"])
+        self.assertEqual(resp["data"]["failed"][0]["request_id"], "b")
+
+    @patch(PATCH_TARGET)
+    async def test_all(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.abortQuery.return_value = {"error": False, "results": []}
+
+        resp = self.assert_success(await abort_query(request_id="all"))
+        self.mock_conn.abortQuery.assert_awaited_once_with(request_id="all")
+        self.assertIn("all running queries", resp["summary"])
+
+    @patch(PATCH_TARGET)
+    async def test_missing_request_id_never_aborts_everything(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        for bad in ("", "  ", [], ["a", ""], None, ["all", "a"]):
+            with self.subTest(request_id=bad):
+                self.assert_error(await abort_query(request_id=bad))
+        self.mock_conn.abortQuery.assert_not_called()
+
+    @patch(PATCH_TARGET)
+    async def test_error(self, mock_gc):
+        mock_gc.return_value = self.mock_conn
+        self.mock_conn.abortQuery.side_effect = TigerGraphException("denied", "REST-10016")
+
+        resp = self.assert_error(await abort_query(request_id="a"))
+        self.assertIn("denied", resp["error"])
+
+    def test_classification(self):
+        self.assertIn("tigergraph__get_running_queries", READ_ONLY)
+        self.assertIn("tigergraph__abort_query", DESTRUCTIVE)
 
 
 if __name__ == "__main__":
