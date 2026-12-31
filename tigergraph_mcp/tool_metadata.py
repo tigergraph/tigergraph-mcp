@@ -256,10 +256,10 @@ TOOL_METADATA: Dict[str, ToolMetadata] = {
                 "description": "Create a friendship edge",
                 "parameters": {
                     "edge_type": "FOLLOWS",
-                    "from_vertex_type": "Person",
-                    "from_vertex_id": "user1",
-                    "to_vertex_type": "Person",
-                    "to_vertex_id": "user2",
+                    "source_vertex_type": "Person",
+                    "source_vertex_id": "user1",
+                    "target_vertex_type": "Person",
+                    "target_vertex_id": "user2",
                     "attributes": {"since": "2024-01-15"}
                 }
             }

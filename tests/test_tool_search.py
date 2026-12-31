@@ -2,7 +2,8 @@
 
 import unittest
 
-from tigergraph_mcp.tool_metadata import search_tools_by_keywords
+from tigergraph_mcp.tool_metadata import TOOL_METADATA, search_tools_by_keywords
+from tigergraph_mcp.tools import get_all_tools
 
 
 def search(task):
@@ -55,6 +56,21 @@ class TestToolSearch(unittest.TestCase):
 
     def test_order_is_stable(self):
         self.assertEqual(search("delete edges"), search("delete edges"))
+
+    def test_metadata_examples_match_input_schema(self):
+        tools = {t.name: t for t in get_all_tools(apply_filter=False)}
+        for name, meta in TOOL_METADATA.items():
+            self.assertIn(name, tools, f"TOOL_METADATA references unknown tool {name}")
+            schema = getattr(tools[name], "input_schema", None) or tools[name].inputSchema
+            props = set(schema.get("properties", {}).keys())
+            required = set(schema.get("required", []))
+            for idx, example in enumerate(meta.examples):
+                params = example.get("parameters", {})
+                with self.subTest(tool=name, example=idx):
+                    extra = sorted(set(params.keys()) - props)
+                    missing = sorted(required - set(params.keys()))
+                    self.assertEqual(extra, [], f"Unexpected example keys for {name}: {extra}")
+                    self.assertEqual(missing, [], f"Missing required example keys for {name}: {missing}")
 
 
 if __name__ == "__main__":
